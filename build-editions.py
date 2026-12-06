@@ -368,7 +368,81 @@ def label_path_mask(defs, bounds, index, start, durations):
     return mask_id
 
 
-def paint_label(bottle, defs, slug, label):
+LIQUID = {
+    'chloris-verte': (393, ('#c5c97a','#abaf5d','#bcbd68'), .36),
+    'boheme-bleue': (402, ('#e5e4c2','#cad6c8','#d3dfc8'), .22),
+    'crimson': (399, ('#cf7c80','#b65e70','#c57782'), .40),
+    'detour': (387, ('#e3ae62','#c98e49','#dca257'), .42),
+}
+
+
+def paint_liquid(bottle, defs, slug):
+    level,colors,opacity=LIQUID[slug]
+    body=next(layer for layer in bottle if layer.get('clip-path')=='url(#bottle)'
+              and layer.get('aria-label') is None)
+    detail=list(body)
+    count=23
+
+    def outside_neck(mark):
+        if mark.get('class')!='detail-stroke':
+            return False
+        x,y=map(float,re.match(r'M(-?[\d.]+) (-?[\d.]+)',mark.get('d')).groups())
+        return y<333 and (x<149 or x>234)
+
+    replaced=[mark for mark in detail if outside_neck(mark)][:count]
+    assert len(replaced)==count
+    first_start=int(detail[0].get('data-start'))
+    body[:]=[mark for mark in detail if mark not in replaced]
+
+    boundary=element('clipPath',id='bottle-liquid-clip')
+    boundary.append(element('path',d=f'M97 {level-4}Q195 {level+14} 286 {level-4}V755H97Z'))
+    defs.append(boundary)
+    fluid=element('g',clip_path='url(#bottle)',aria_label='Translucent absinthe in the bottle',opacity=opacity)
+    paint=element('g',clip_path='url(#bottle-liquid-clip)')
+    fluid.append(paint)
+    for i, mark in enumerate(replaced):
+        y=level+i*(747-level)/(count-1)
+        a,b=(96,288) if i%2==0 else (288,96)
+        d=f'M{a} {y-3:.2f}Q195 {y+13:.2f} {b} {y-3:.2f}'
+        duration=int(mark.get('data-duration'))
+        paint.append(element('path',d=d,stroke=colors[i%len(colors)],stroke_width=21,pathLength=1,
+                             data_duration=duration,**{'class':'mark'}))
+    bottle.insert(list(bottle).index(body),fluid)
+    # Paint the liquid first, then the colored glass reflections with their
+    # original durations, ending at the original contour-highlight boundary.
+    scheduled=[*paint,*body]
+    cursor=first_start
+    for mark in scheduled:
+        mark.set('data-start',str(cursor))
+        cursor+=int(mark.get('data-duration'))
+    surface=next(e for e in bottle if e.get('d','').startswith('M117 452'))
+    surface.set('d',f'M116 {level-3}Q193 {level+12} 273 {level-3}')
+    surface.set('stroke',colors[2])
+    surface.set('opacity','.85')
+    glint=next(e for e in bottle if e.get('d','').startswith('M122.2 429.8'))
+    glint.set('d',f'M137 {level-1}Q152 {level+1} 169 {level+2}')
+    glint.set('stroke','#f2e7c6')
+    glint.set('stroke-width','1.7')
+    glint.set('opacity','.78')
+
+
+def label_lighting(defs, patch, patch_index, width, ambient):
+    color=patch.get('fill').lstrip('#')
+    base=tuple(int(color[i:i+2],16) for i in (0,2,4))
+    reflected=tuple(int(ambient[i:i+2],16) for i in (1,3,5))
+    shift=float(re.findall(r'-?\d+(?:\.\d+)?',patch.get('transform','translate(0,0)'))[0])
+    identity=f'label-light-{patch_index}'
+    gradient=element('linearGradient',id=identity,gradientUnits='userSpaceOnUse',
+                     x1=-shift,y1=0,x2=width-shift,y2=0)
+    for offset,multiplier,mix in [(0,.65,.15),(.18,.89,.08),(.36,1.08,.035),
+                                  (.64,.94,.06),(.86,.78,.12),(1,.62,.16)]:
+        rgb=[max(0,min(255,round(multiplier*(a*(1-mix)+b*mix)))) for a,b in zip(base,reflected)]
+        gradient.append(element('stop',offset=offset,stop_color='#'+''.join(f'{value:02x}' for value in rgb)))
+    defs.append(gradient)
+    patch.set('fill',f'url(#{identity})')
+
+
+def paint_label(bottle, defs, slug, label, ambient):
     trace=ET.parse(HERE/'labels'/'vector'/f'{slug}.svg').getroot()
     paths=trace.findall(f'{{{SVG}}}path')
     die_cut=named(trace,'label-die-cut')
@@ -402,6 +476,7 @@ def paint_label(bottle, defs, slug, label):
         start=timeline[cursor][0]
         durations=[duration for _,duration in timeline[cursor:cursor+count]]
         mask=label_path_mask(defs,box,index,start,durations)
+        label_lighting(defs,patch,index,width,ambient)
         brush=element('g',mask=f'url(#{mask})')
         brush.append(patch)
         art.append(brush)
@@ -466,7 +541,8 @@ def scene(source, slug, config):
     art[:]=[children[0],backdrop,bottle,glass,garnish,children[-1]]
     named(root,'title').text=title
     named(root,'desc').text=f'A Van Gogh–inspired painting for Nowhere’s End {label}, with {description}.'
-    paint_label(bottle,defs,slug,label)
+    paint_liquid(bottle,defs,slug)
+    paint_label(bottle,defs,slug,label,bottle_color)
     assert len([e for e in root.iter() if e.get('data-start') is not None])==3500
     result=ET.tostring(root,encoding='unicode').replace(' />','/>')
     (HERE/f'{slug}.svg').write_text(result+'\n')

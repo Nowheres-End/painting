@@ -12,10 +12,7 @@
     }
   }
 
-  if (reducedMotion.matches || location.hash === '#still') {
-    complete();
-    return;
-  }
+  const showStill = reducedMotion.matches || location.hash === '#still';
 
   const strokes = Array.from(svg.querySelectorAll('[data-start]'), element => ({
     element,
@@ -55,11 +52,25 @@
     const paintLoad = Math.min(6, 1.2 + brushWidth * 1.65);
     const minimumLengthLimit = Math.max(1, Math.floor(distance / 1.2));
     stroke.loads = Math.max(1, Math.min(minimumLengthLimit, Math.ceil(distance / paintLoad)));
+    if (distance > 6 && stroke.loads > 1 && stroke.tips.length === 1 &&
+        !stroke.element.closest('mask')) {
+      const {width, height} = stroke.element.getBBox();
+      if (height > width * 1.15) {
+        const step = 1 / stroke.loads;
+        const thin = brushWidth / centimetersPerUnit <= 5;
+        const gapCm = thin ? brushWidth + .12 : 3.6 * centimetersPerUnit;
+        stroke.gaps = Array.from({ length: stroke.loads - 1 }, (_, i) => {
+          const variation = 1 + .22 * Math.sin(i * 2.37 + stroke.order);
+          return Math.min(step * .33, gapCm * variation / distance);
+        });
+        if (!thin) stroke.element.style.strokeLinecap = 'butt';
+      }
+    }
     stroke.start = recordedDuration;
     recordedDuration += stroke.duration + (stroke.loads - 1) * reloadWeight;
     stroke.end = recordedDuration;
   }
-  svg.classList.add('playing');
+  if (!showStill) svg.classList.add('playing');
 
   let next = 0;
   let active;
@@ -72,6 +83,26 @@
       tip.removeAttribute('stroke-dasharray');
       tip.removeAttribute('stroke-dashoffset');
     }
+    if (stroke.gaps) paintBrokenLine(stroke, stroke.loads - 1, 1);
+  }
+
+  function paintBrokenLine(stroke, load, fraction) {
+    const step = 1 / stroke.loads;
+    const segments = stroke.gaps.slice(0, load).flatMap(gap => [step - gap, gap]);
+    segments.push(fraction * (step - (stroke.gaps[load] ?? 0)), 2);
+    stroke.tips[0].setAttribute('stroke-dasharray', segments.join(' '));
+  }
+
+  function showFinished() {
+    for (const stroke of strokes) {
+      if (stroke.gaps) paintBrokenLine(stroke, stroke.loads - 1, 1);
+    }
+    complete();
+  }
+
+  if (showStill) {
+    showFinished();
+    return;
   }
 
   function tick(now) {
@@ -95,14 +126,20 @@
       const progress = (load + ink) / stroke.loads;
       if (active !== stroke) {
         active = stroke;
-        for (const tip of stroke.tips) tip.setAttribute('stroke-dasharray', '1.001 2');
+        if (!stroke.gaps) {
+          for (const tip of stroke.tips) tip.setAttribute('stroke-dasharray', '1.001 2');
+        }
       }
 
       if (progress >= .015) stroke.element.setAttribute('data-drawn', '');
-      for (const tip of stroke.tips) {
-        const lag = Number(tip.style.getPropertyValue('--lag') || 0);
-        const offset = 1 - progress + lag * Math.sin(Math.PI * ink) / stroke.loads;
-        tip.setAttribute('stroke-dashoffset', offset.toFixed(4));
+      if (stroke.gaps) {
+        paintBrokenLine(stroke, load, ink);
+      } else {
+        for (const tip of stroke.tips) {
+          const lag = Number(tip.style.getPropertyValue('--lag') || 0);
+          const offset = 1 - progress + lag * Math.sin(Math.PI * ink) / stroke.loads;
+          tip.setAttribute('stroke-dashoffset', offset.toFixed(4));
+        }
       }
     }
 
@@ -113,7 +150,7 @@
     if (!matches) return;
     cancelAnimationFrame(frame);
     if (active) finish(active);
-    complete();
+    showFinished();
   });
 
   frame = requestAnimationFrame(tick);
