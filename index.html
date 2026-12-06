@@ -16,28 +16,62 @@
       border: 0;
     }
     iframe:not([src]) { display: none; }
+    #painting.changing { visibility: hidden; }
+    main {
+      background:
+        repeating-linear-gradient(0deg, #1a232d12 0 1px, transparent 1px 4px),
+        repeating-linear-gradient(90deg, #e2c78818 0 1px, transparent 1px 4px);
+    }
   </style>
 </head>
 <body>
   <main>
-    <iframe id="painting" title="The Green Hour, a Van Gogh–inspired still life of a Nowheres End absinthe bottle, a clouded glass, and wormwood" tabindex="-1"></iframe>
+    <iframe id="painting" class="changing" title="The Green Hour, a Van Gogh–inspired still life of a Nowheres End absinthe bottle, a clouded glass, and wormwood" tabindex="-1"></iframe>
     <noscript>
-      <iframe src="chloris-verte.svg?v=22#still" title="The Green Hour with the Chloris Verte bottle label" tabindex="-1"></iframe>
+      <iframe src="chloris-verte.svg?v=23#still" title="The Green Hour with the Chloris Verte bottle label" tabindex="-1"></iframe>
     </noscript>
   </main>
   <script>
-    const editions = {
-      'chloris-verte': ['chloris-verte.svg', 'The Green Hour · Chloris Verte'],
-      'boheme-bleue': ['boheme-bleue.svg', 'The Blue Harbor · Bohème Bleue'],
-      crimson: ['crimson.svg', 'The Crimson Garden · Crimson'],
-      detour: ['detour.svg', 'The Long Road · Detour'],
-    };
-    const variety = new URLSearchParams(location.search).get('variety');
-    const [file, title] = Object.hasOwn(editions, variety) ? editions[variety] : editions['chloris-verte'];
+    const editions = [
+      ['chloris-verte', 'The Green Hour · Chloris Verte'],
+      ['boheme-bleue', 'The Blue Harbor · Bohème Bleue'],
+      ['crimson', 'The Crimson Garden · Crimson'],
+      ['detour', 'The Long Road · Detour'],
+    ];
     const painting = document.getElementById('painting');
-    document.title = title;
-    painting.title = title;
-    painting.src = file + '?v=22';
+    const requested = new URLSearchParams(location.search).get('variety');
+    const finishedHold = 3 * 60 * 1000;
+    const cleanCanvasHold = 1000;
+    let editionIndex = Math.max(0, editions.findIndex(([slug]) => slug === requested));
+    let holdTimer;
+
+    function showEdition() {
+      const [slug, title] = editions[editionIndex];
+      holdTimer = undefined;
+      document.title = title;
+      painting.title = title;
+      painting.src = slug + '.svg?v=23';
+    }
+
+    painting.addEventListener('load', () => {
+      if (painting.contentWindow.location.href === painting.src) {
+        painting.classList.remove('changing');
+      }
+    });
+
+    window.addEventListener('message', event => {
+      if (event.origin !== location.origin || event.source !== painting.contentWindow ||
+          event.data?.type !== 'painting-complete' || event.data.source !== painting.src ||
+          holdTimer !== undefined) return;
+
+      holdTimer = setTimeout(() => {
+        painting.classList.add('changing');
+        editionIndex = (editionIndex + 1) % editions.length;
+        setTimeout(showEdition, cleanCanvasHold);
+      }, finishedHold);
+    });
+
+    showEdition();
   </script>
 </body>
 </html>

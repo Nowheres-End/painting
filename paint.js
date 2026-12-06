@@ -1,6 +1,21 @@
 (() => {
   const svg = document.documentElement;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || location.hash === '#still') return;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let completed = false;
+
+  function complete() {
+    if (completed) return;
+    completed = true;
+    svg.classList.remove('playing');
+    if (window.parent !== window) {
+      window.parent.postMessage({ type: 'painting-complete', source: location.href }, location.origin);
+    }
+  }
+
+  if (reducedMotion.matches || location.hash === '#still') {
+    complete();
+    return;
+  }
 
   const strokes = Array.from(svg.querySelectorAll('[data-start]'), element => {
     const start = Number(element.dataset.start);
@@ -36,7 +51,7 @@
 
     while (next < strokes.length && strokes[next].end <= elapsed) finish(strokes[next++]);
     if (next === strokes.length) {
-      svg.classList.remove('playing');
+      complete();
       return;
     }
 
@@ -59,12 +74,11 @@
     frame = requestAnimationFrame(tick);
   }
 
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   reducedMotion.addEventListener('change', ({matches}) => {
     if (!matches) return;
     cancelAnimationFrame(frame);
     if (active) finish(active);
-    svg.classList.remove('playing');
+    complete();
   });
 
   frame = requestAnimationFrame(tick);
