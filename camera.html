@@ -18,13 +18,15 @@
     }
     h1 { margin: 0; font-weight: normal; font-size: clamp(1.12rem, 4vw, 1.55rem); }
     nav { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
-    a, button { color: inherit; font: 500 .84rem system-ui, sans-serif; }
+    a, button, select, label { color: inherit; font: 500 .84rem system-ui, sans-serif; }
     a { padding: .55rem .25rem; text-underline-offset: .2em; }
-    button {
+    button, select {
       background: #40382a; border: 1px solid #887653; border-radius: .3rem;
       padding: .53rem .7rem; cursor: pointer;
     }
-    button:disabled { opacity: .6; cursor: wait; }
+    button:disabled, select:disabled { opacity: .6; cursor: wait; }
+    .camera-choice { display: flex; align-items: center; gap: .4rem; }
+    select { max-width: min(15rem, 64vw); }
     :focus-visible { outline: 2px solid #f2d68f; outline-offset: 3px; }
     main { min-height: 0; display: grid; place-items: center; container-type: size; }
     .surface {
@@ -44,15 +46,25 @@
       text-align: center; color: #dfd2b6; font: .8rem system-ui, sans-serif;
     }
   </style>
-  <script type="module" src="camera.js?v=1"></script>
+  <script type="module" src="camera.js?v=2"></script>
 </head>
 <body>
   <header>
     <h1>Live Camera Painting</h1>
     <nav aria-label="Camera controls">
       <a href="./">Bottle gallery</a>
+      <div class="camera-choice">
+        <label for="camera-choice">Camera</label>
+        <select id="camera-choice">
+          <optgroup label="Camera position">
+            <option value="environment">Rear camera</option>
+            <option value="user">Front camera · Selfie</option>
+          </optgroup>
+          <optgroup id="specific-cameras" label="Available devices" hidden></optgroup>
+        </select>
+      </div>
       <button id="start" type="button">Start camera</button>
-      <button id="switch" type="button" hidden>Switch camera</button>
+
       <button id="stop" type="button" hidden>Stop camera</button>
     </nav>
   </header>
