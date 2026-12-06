@@ -69,6 +69,59 @@ class Brush:
             self.line(f'M{x-3:.1f} {y:.1f}q3 -5 7 0', '#4d2639', size*.25)
 
 
+def sprig(b, x, y, tip_x, tip_y, leaves, palette, reach, slender=False):
+    dx,dy=tip_x-x,tip_y-y
+    b.line(f'M{x} {y}Q{x+dx*.18:.1f} {y+dy*.53:.1f} {tip_x} {tip_y}',palette[0],3.1)
+    for i in range(leaves):
+        t=(i+.9)/(leaves+1)
+        cx=x+dx*(.36*t+.64*t*t)
+        cy=y+dy*t
+        length=reach*(1.1-.66*t)
+        for side in (-1,1):
+            b.line(f'M{cx:.1f} {cy:.1f}q{side*length*.66:.1f} {-length*.16:.1f} '
+                   f'{side*length:.1f} {-length*.72:.1f}',palette[1+(i+(side>0))%(len(palette)-1)],
+                   1.9 if slender else 3.1)
+
+
+def fennel(b, x, y, tip_x, tip_y, spread):
+    b.line(f'M{x} {y}Q{x+13} {y-102} {tip_x} {tip_y}', '#829388',3.2)
+    for i in range(9):
+        a=pi*(1.08+.84*i/8)
+        dx,dy=spread*cos(a),spread*.58*sin(a)
+        b.line(f'M{tip_x} {tip_y}q{dx*.54:.1f} {dy*.20:.1f} {dx:.1f} {dy:.1f}', '#9da98a',1.5)
+        b.line(f'M{tip_x+dx-3:.1f} {tip_y+dy:.1f}q3 -2 7 0', '#dfc880',2.8)
+
+
+def hibiscus(b, x, y, size):
+    for petal in range(5):
+        a=petal*2*pi/5-.9
+        for j in range(5):
+            phase=a+(j-2)*.12
+            dx,dy=size*cos(phase),size*sin(phase)
+            color=['#96344a','#b24454','#ca5062','#e56b70','#ea8981'][j]
+            b.line(f'M{x} {y}q{dx*.56-dy*.26:.1f} {dy*.56+dx*.26:.1f} {dx:.1f} {dy:.1f}',color,size*.19)
+    b.line(f'M{x} {y}q{size*.23:.1f} {-size*.58:.1f} {size*.71:.1f} {-size*.73:.1f}', '#edaa79',3.2)
+
+
+def glade(b):
+    b.bands(25,-16,975,['#172e35','#1b393c','#224444','#254f48','#315a4b'],58,21,(-80,626))
+    for i in range(22):
+        x=-28+i*27
+        top=8+92*sin(i*.82)
+        b.line(f'M{x} {top:.1f}Q{x+38} 255 {x-8} 689',
+               ['#244443','#2d5148','#355b4e','#3f6450','#294b45'][i%5],10+i%5*3)
+    b.bands(24,142,664,['#3b6956','#4c7a60','#547f65','#31554c'],3,20,(-42,581))
+    for x,y,tx,ty,reach in [(38,683,78,310,39),(115,670,77,455,33),(442,699,405,373,51),
+                            (516,694,478,337,46),(373,704,391,449,34),(17,714,21,461,34)]:
+        sprig(b,x,y,tx,ty,8,['#56755b','#709670','#85a56b','#547d63'],reach)
+    r=b.random
+    for i in range(33):
+        x,y=r.uniform(22,519),r.uniform(143,580)
+        b.line(f'M{x:.1f} {y:.1f}q2 -2 5 -1',['#e9cd78','#b4c77c','#e2b979'][i%3],2.4+i%3)
+    b.bands(13,642,977,['#50674c','#576848','#5d6a4b','#62704d'],36,7,(-56,604))
+    b.bands(21,656,952,['#7b855d','#8f8f65','#576e54','#a19b67'],3.4,15,(-35,580))
+
+
 def harbor(b):
     b.bands(24,-10,970,['#202e56','#233b66','#263962','#2f4d75'],55,23,(-80,620))
     b.bands(36,17,606,['#3d608c','#5376a0','#647fa8','#405a85','#2f517e'],3.5,28,(-28,567))
@@ -85,6 +138,9 @@ def harbor(b):
         b.line(f'M{x-17} {y+8:.1f}q14 8 34 -2','#243451',6.4)
         b.line(f'M{x} {y+7:.1f}v{-17-i%4*4}', '#d3bb89', 1.7)
     b.flecks(36,(8,493,501,650),['#7ca0bb','#a1adb7','#cbb88c','#5d83a9'],(1.3,4.5),(10,34))
+    for x,y,tx,ty,radius in [(17,679,58,391,32),(70,671,103,454,25),
+                              (496,678,464,439,34),(536,676,517,365,40)]:
+        fennel(b,x,y,tx,ty,radius)
     b.bands(12,659,972,['#38546a','#3d5e75','#405c70','#456075'],37,4,(-60,610))
     b.bands(22,666,951,['#6c8792','#526f85','#58728c','#314c69'],3.7,7,(-29,580))
 
@@ -92,13 +148,16 @@ def harbor(b):
 def garden(b):
     b.bands(25,-12,970,['#30263d','#3d293e','#492c43','#533243'],57,22,(-80,620))
     b.bands(35,12,639,['#694458','#74464f','#643b50','#8a4f57','#51334d'],4.8,26,(-40,595))
-    for i in range(19):
-        x=17+i*28
-        y=190+112*sin(i*.38+1.3)
-        b.line(f'M{x-37} 708Q{x+57} {y+193:.1f} {x} {y:.1f}', ['#61755b','#52664f','#748269'][i%3], 3.6)
-        b.line(f'M{x+15} {y+113:.1f}q-21 -38 -60 -53', '#768468', 4.5)
-    b.flowers([(43,170),(77,297),(113,205),(174,120),(391,176),(430,269),(480,159),(518,325)],
-              ['#8d414f','#ad4857','#c95661','#a23a50','#d66b6e'],7,22)
+    for x,y,tx,ty,reach in [(22,700,38,405,34),(502,695,479,260,40),(436,696,446,321,28),
+                            (362,698,384,442,27),(104,697,74,399,32)]:
+        sprig(b,x,y,tx,ty,7,['#58684f','#768065','#627458','#879172'],reach)
+    for x,y,size in [(47,164,38),(115,266,29),(183,121,27),(393,170,36),(472,259,45),(518,357,30)]:
+        b.line(f'M{x-20} 679Q{x+73} {y+183} {x} {y}', '#6b795f',3.1)
+        hibiscus(b,x,y,size)
+    for i in range(27):
+        x=290+i*7
+        y=402+i*3.8+43*sin(i*.61)
+        b.line(f'M{x:.1f} {y:.1f}q4 -6 9 -1','#aa4c55' if i%2 else '#cf6763',4.6)
     b.bands(13,645,972,['#6e404d','#754653','#784b54','#684251'],34,6,(-55,600))
     b.bands(21,651,960,['#8c5760','#9d6769','#7e505b','#a66d6b'],3.8,12,(-34,581))
 
@@ -122,6 +181,11 @@ def desert(b):
         b.line(f'M{312+k*.22:.1f} {475+k*.22:.1f}Q{413+k*.27:.1f} 539 {326+k:.1f} '
                f'579Q{232+k:.1f} 634 {357+k*1.19:.1f} 690',
                ['#b68764','#d0a373','#c19169','#ddae79'][i%4],5)
+    for x,y,tx,ty,reach in [(32,694,52,457,31),(511,696,485,459,42),(436,699,466,534,26)]:
+        sprig(b,x,y,tx,ty,9,['#627052','#778357','#8b905b','#677951'],reach,slender=True)
+    for x,y,size in [(67,582,14),(97,632,12),(433,593,16),(475,615,13),(505,553,17),(469,527,11)]:
+        b.line(f'M{x-12} 692Q{x+9} {y+37} {x} {y}', '#7b8156',2.5)
+        b.flowers([(x,y)],['#c9844e','#e3a151','#edb761','#f6cb73'],10,size)
     b.bands(13,662,972,['#9b6845','#a36e43','#b07648','#aa7347'],35,2,(-55,600))
     b.bands(23,677,968,['#c28d59','#d0a069','#835c49','#af7b56'],3.6,8,(-38,585))
 
@@ -157,7 +221,11 @@ def bristle_masks(defs, paths):
 
 
 def foreground(b, kind, count):
-    if kind == 'boheme-bleue':
+    if kind == 'chloris-verte':
+        for x,y,tx,ty,reach in [(90,920,226,837,24),(113,924,267,857,20),(142,925,289,888,23),(165,919,319,858,21)]:
+            sprig(b,x,y,tx,ty,12,['#496b51','#729365','#91a970','#597a5a'],reach)
+        b.flecks(count-len(b.paths),(72,829,345,930),['#728660','#a09d6a','#8c9c72'],(1,2),(5,18))
+    elif kind == 'boheme-bleue':
         # Lemon peel and a silver-blue ribbon on the sill.
         for i in range(25):
             b.ring(169,865,21+i*.92,10+i*.54,['#b89664','#e9c67e','#f3d28e'][i%3],2.3,.16,5.7)
@@ -169,23 +237,26 @@ def foreground(b, kind, count):
                   ['#9d394e','#c84e61','#e56c72','#a7384e','#ed8580'],9,19)
         b.flecks(count-len(b.paths),(94,858,324,948),['#857b67','#99616a','#d28781'],(1.1,2),(4,18))
     else:
-        for x,y in [(104,866),(174,921),(254,864),(327,907)]:
-            for i in range(8):
-                a=i*pi/4
-                b.line(f'M{x} {y}l{18*cos(a):.1f} {13*sin(a):.1f}', ['#5b3b36','#794738','#906049'][i%3],4.7)
+        for x,y,rx,ry in [(111,892,42,21),(229,909,35,18)]:
+            for i in range(16):
+                b.ring(x,y,rx-i*1.5,ry-i*.75,['#e4ad68','#d89152','#f1c377'][i%3],2.6,.25,4.9)
+        sprig(b,263,936,372,854,15,['#5d6547','#758052','#8f9358'],19,slender=True)
         b.flecks(count-len(b.paths),(72,832,390,946),['#91604c','#ca935c','#e2ab70'],(1.1,2.5),(6,19))
 
 
 EDITIONS = {
+    'chloris-verte': ('The Green Hour','Chloris Verte',glade,13,'translate(-14 14) scale(1.03 .99)',
+                      'translate(10 52) scale(.96 .94)','#608260','#738f66',
+                      'a firefly glade framed by wormwood and lemon balm'),
     'boheme-bleue': ('The Blue Harbor', 'Bohème Bleue', harbor, 24, 'translate(254 -13) scale(.88 .97)',
                     'translate(-248 89) scale(.98 .89)', '#52738e', '#556f85',
-                    'a moonlit harbor, a bottle on the right, and a glass beside lemon peel'),
+                    'a harbor under a blue midnight sky, framed by Florence fennel umbels'),
     'crimson': ('The Crimson Garden', 'Crimson', garden, 51, 'translate(-65 11) scale(1.18 1.02)',
                 'translate(98 177) scale(.84 .79)', '#7a4b58', '#956079',
-                'red flowers at dusk, a tall bottle, and a low glass on a plum table'),
+                'hibiscus and rosehips blooming at dusk'),
     'detour': ('The Long Road', 'Detour', desert, 87, 'translate(-50 142) scale(.98 .86)',
                'translate(-32 199) scale(1.03 .76)', '#996043', '#b1845c',
-               'a winding road through warm mesas, an amber-toned bottle, and star anise'),
+               'a winding road lined with calendula, with rosemary and curls of citrus peel'),
 }
 
 
@@ -238,6 +309,7 @@ def scene(source, slug, config):
     brush=Brush(seed)
     background(brush)
     floor_finishes = {
+        'chloris-verte': ([(183,749,91),(378,788,65)], '#343f36', ['#87906a','#99a078']),
         'boheme-bleue': ([(336,708,75),(115,779,70)], '#273a53', ['#648498','#81929a']),
         'crimson': ([(166,766,102),(412,795,61)], '#493040', ['#a06c71','#876372']),
         'detour': ([(135,778,90),(358,790,66)], '#715044', ['#be926d','#c69d73']),
