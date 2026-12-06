@@ -2150,21 +2150,21 @@
 <path class="detail-stroke" d="M277.2 242.9 C276.2 240.8 276.1 238.0 276.3 236.2" stroke="#a2aaa8" stroke-width="1.15" opacity="0.78" pathLength="1" data-start="730410" data-duration="470"/>
 
 </g>
-<path class="mark paint-line" d="M150 356Q123 379 123 417L119 681" stroke="#dce9dc" stroke-width="3.2" opacity=".79" pathLength="1" data-start="730880" data-duration="483"/>
+<path class="mark paint-line" d="M149 357Q132 370 126 389" stroke="#fff0c6" stroke-width="4.6" opacity="0.96" pathLength="1" data-start="730880" data-duration="483"/>
 <path class="detail-stroke" d="M137 398Q152 400 169 401" stroke="#f2e7c6" stroke-width="1.7" opacity=".78" pathLength="1" data-start="731363" data-duration="483"/>
-<path class="detail-stroke" d="M119.4 573.6 C117.1 581.9 117.9 592.6 119.4 599.6" stroke="#bfdbd1" stroke-width="1.15" opacity=".67" pathLength="1" data-start="731846" data-duration="483"/>
+<path class="detail-stroke" d="M138 425Q148 421 163 421" stroke="#f2e3b6" stroke-width="2.8" opacity="0.8" pathLength="1" data-start="731846" data-duration="483"/>
 
-<path class="mark paint-line" d="M227 345Q263 378 264 422L270 687Q270 718 246 724" stroke="#dce9dc" stroke-width="4.0" opacity=".79" pathLength="1" data-start="732329" data-duration="473"/>
+<path class="mark paint-line" d="M231 353Q257 382 263 419L268 495" stroke="#749284" stroke-width="2.3" opacity="0.32" pathLength="1" data-start="732329" data-duration="473"/>
 <path class="detail-stroke" d="M116 396Q193 411 273 396" stroke="#c57782" stroke-width="2.1" opacity=".85" pathLength="1" data-start="732802" data-duration="473"/>
 
-<path class="mark paint-line" d="M123 694Q133 722 182 725Q223 727 251 716" stroke="#dce9dc" stroke-width="3.0" opacity=".79" pathLength="1" data-start="733275" data-duration="401"/>
+<path class="mark paint-line" d="M126 699Q138 716 161 720" stroke="#ebdcc0" stroke-width="3" opacity="0.84" pathLength="1" data-start="733275" data-duration="401"/>
 <path class="detail-stroke" d="M147.0 716.7 C149.7 719.0 153.7 720.3 156.6 720.8" stroke="#bfdbd1" stroke-width="1.15" opacity=".67" pathLength="1" data-start="733676" data-duration="401"/>
-<path class="detail-stroke" d="M203.9 725.4 C208.9 724.9 215.3 724.4 219.5 724.1" stroke="#bfdbd1" stroke-width="1.15" opacity=".67" pathLength="1" data-start="734077" data-duration="401"/>
+<path class="detail-stroke" d="M125 690L129 700" stroke="#f1e0bd" stroke-width="2.0" opacity="0.88" pathLength="1" data-start="734077" data-duration="401"/>
 
-<path class="mark paint-line" d="M174 225L176 312Q177 329 166 340" stroke="#dce9dc" stroke-width="4.0" opacity=".79" pathLength="1" data-start="734478" data-duration="434"/>
+<path class="mark paint-line" d="M173 235L175 282" stroke="#e9efcf" stroke-width="3.4" opacity="0.91" pathLength="1" data-start="734478" data-duration="434"/>
 <path class="detail-stroke" d="M176.4 266.3 C177.2 269.2 176.6 272.8 175.8 275.1" stroke="#bfdbd1" stroke-width="1.15" opacity=".67" pathLength="1" data-start="734912" data-duration="434"/>
 
-<path class="mark paint-line" d="M211 222L209 308" stroke="#dce9dc" stroke-width="3.0" opacity=".79" pathLength="1" data-start="735346" data-duration="410"/>
+<path class="mark paint-line" d="M212 237L211 307" stroke="#8ba79b" stroke-width="1.75" opacity="0.4" pathLength="1" data-start="735346" data-duration="410"/>
 <path class="detail-stroke" d="M211.4 241.9 C209.8 244.6 210.0 248.3 210.8 250.7" stroke="#bfdbd1" stroke-width="1.15" opacity=".67" pathLength="1" data-start="735756" data-duration="410"/>
 <path class="detail-stroke" d="M211.2 279.8 C211.8 282.2 211.0 285.0 210.0 286.7" stroke="#bfdbd1" stroke-width="1.15" opacity=".67" pathLength="1" data-start="736166" data-duration="410"/>
 
@@ -3101,7 +3101,7 @@
 <path class="detail-stroke" d="M333.2 770.6 C335.4 770.6 338.1 770.2 339.9 769.8" stroke="#a09388" stroke-width="1.15" opacity="0.78" pathLength="1" data-start="1085049" data-duration="510"/>
 
 </g>
-<path class="mark paint-line" d="M373 653Q378 706 370 726Q365 738 343 742M321 759Q378 780 437 759" stroke="#d1ba9c" stroke-width="2.9" opacity="1" pathLength="1" data-start="1085559" data-duration="348"/>
+<path class="mark paint-line" d="M373 661Q377 700 369 725M322 758Q342 769 364 769" stroke="#e0d5a6" stroke-width="2.2" opacity="0.68" pathLength="1" data-start="1085559" data-duration="348"/>
 <path class="detail-stroke" d="M368.3 732.6 C363.1 734.3 357.4 738.0 353.9 740.9" stroke="#d1ba9c" stroke-width="1.15" opacity="0.78" pathLength="1" data-start="1085907" data-duration="348"/>
 
 
@@ -4141,21 +4141,21 @@
 <path class="detail-stroke" d="M457.0 657.3 C459.2 657.8 461.9 657.5 463.8 656.9" stroke="#8a8878" stroke-width="1.15" opacity="0.78" pathLength="1" data-start="1390729" data-duration="388"/>
 
 </g>
-<path class="mark paint-line" d="M304 509Q376 478 457 509Q384 540 304 509Z" stroke="#c5b7a3" stroke-width="3.8" opacity="1" pathLength="1" data-start="1391117" data-duration="384"/>
+<path class="mark paint-line" d="M307 509Q322 502 349 498" stroke="#fff1c9" stroke-width="4.1" opacity="0.99" pathLength="1" data-start="1391117" data-duration="384"/>
 <path class="detail-stroke" d="M414.0 495.2 C421.0 494.6 429.0 497.6 434.0 500.5" stroke="#c5b7a3" stroke-width="1.15" opacity="0.78" pathLength="1" data-start="1391501" data-duration="384"/>
 
-<path class="mark paint-line" d="M306 557Q381 533 448 552Q392 578 312 565" stroke="#c9b99a" stroke-width="2.3" opacity="1" pathLength="1" data-start="1391885" data-duration="400"/>
+<path class="mark paint-line" d="M311 557Q342 547 391 548" stroke="#ece4b5" stroke-width="2.8" opacity="0.8" pathLength="1" data-start="1391885" data-duration="400"/>
 <path class="detail-stroke" d="M373.7 542.5 C380.5 544.9 389.2 544.3 395.0 542.9" stroke="#c9b99a" stroke-width="1.15" opacity="0.78" pathLength="1" data-start="1392285" data-duration="400"/>
 <path class="detail-stroke" d="M402.9 567.3 C396.8 568.7 388.9 569.2 383.6 569.2" stroke="#c9b99a" stroke-width="1.15" opacity="0.78" pathLength="1" data-start="1392685" data-duration="400"/>
 
-<path class="mark paint-line" d="M311 519Q326 596 353 637Q369 652 382 647" stroke="#d4bca4" stroke-width="3.6" opacity="1" pathLength="1" data-start="1393085" data-duration="439"/>
+<path class="mark paint-line" d="M315 529Q325 569 338 600" stroke="#fce9b7" stroke-width="3.8" opacity="0.88" pathLength="1" data-start="1393085" data-duration="439"/>
 <path class="detail-stroke" d="M324.6 571.5 C326.8 575.9 328.3 581.9 329.0 585.9" stroke="#d4bca4" stroke-width="1.15" opacity="0.78" pathLength="1" data-start="1393524" data-duration="439"/>
 
-<path class="mark paint-line" d="M452 516Q431 608 407 638" stroke="#b0ad9d" stroke-width="3.4" opacity="1" pathLength="1" data-start="1393963" data-duration="383"/>
+<path class="mark paint-line" d="M448 530Q432 605 408 637" stroke="#91aa92" stroke-width="2.1" opacity="0.39" pathLength="1" data-start="1393963" data-duration="383"/>
 <path class="detail-stroke" d="M444.8 543.1 C441.4 548.3 440.2 555.7 440.4 560.8" stroke="#b0ad9d" stroke-width="1.15" opacity="0.78" pathLength="1" data-start="1394346" data-duration="383"/>
 <path class="detail-stroke" d="M428.5 599.9 C428.3 604.2 425.6 608.5 423.2 611.1" stroke="#b0ad9d" stroke-width="1.15" opacity="0.78" pathLength="1" data-start="1394729" data-duration="383"/>
 
-<path class="mark paint-line" d="M433 532Q426 572 416 592" stroke="#ccbea7" stroke-width="2.5" opacity="1" pathLength="1" data-start="1395112" data-duration="326"/>
+<path class="mark paint-line" d="M432 539Q428 562 424 576" stroke="#a7b49b" stroke-width="1.7" opacity="0.48" pathLength="1" data-start="1395112" data-duration="326"/>
 <path class="detail-stroke" d="M428.2 550.7 C426.9 553.8 426.5 558.1 426.5 560.9" stroke="#ccbea7" stroke-width="1.15" opacity="0.78" pathLength="1" data-start="1395438" data-duration="326"/>
 
 
@@ -4163,10 +4163,10 @@
 <path class="detail-stroke" d="M313.0 521.9 C320.6 520.3 330.1 517.3 336.2 515.0" stroke="#8b7679" stroke-width="3.45" opacity="0.78" pathLength="1" data-start="1396714" data-duration="950"/>
 <path class="detail-stroke" d="M381.4 494.5 C386.5 491.8 393.6 491.2 398.4 491.7" stroke="#8b7679" stroke-width="3.45" opacity="0.78" pathLength="1" data-start="1397664" data-duration="950"/>
 
-<path class="mark paint-line" d="M292 522L350 505Q370 486 412 485Q422 486 419 490" stroke="#cab39c" stroke-width="2.7" opacity="1" pathLength="1" data-start="1398614" data-duration="341"/>
+<path class="mark paint-line" d="M293 523L329 512" stroke="#fff1c2" stroke-width="3.2" opacity="0.96" pathLength="1" data-start="1398614" data-duration="341"/>
 <path class="detail-stroke" d="M338.3 507.0 C341.7 507.8 345.7 506.4 348.1 504.9" stroke="#cab39c" stroke-width="1.15" opacity="0.78" pathLength="1" data-start="1398955" data-duration="341"/>
 
-<path class="mark paint-line" d="M302 527L360 513Q400 517 417 499" stroke="#a79088" stroke-width="2.0" opacity="1" pathLength="1" data-start="1399296" data-duration="457"/>
+<path class="mark paint-line" d="M345 515Q377 507 406 502" stroke="#b9b18d" stroke-width="1.9" opacity="0.54" pathLength="1" data-start="1399296" data-duration="457"/>
 <path class="detail-stroke" d="M328.8 519.8 C332.5 517.9 337.6 517.3 341.1 517.3" stroke="#a79088" stroke-width="1.15" opacity="0.78" pathLength="1" data-start="1399753" data-duration="457"/>
 <path class="detail-stroke" d="M381.4 512.1 C384.2 511.9 387.9 511.9 390.3 511.9" stroke="#a79088" stroke-width="1.15" opacity="0.78" pathLength="1" data-start="1400210" data-duration="457"/>
 

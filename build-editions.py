@@ -136,21 +136,43 @@ def underpaint(brush, palette):
 
 def glade(b):
     underpaint(b,['#172e35','#1b393c','#224444','#254f48','#315a4b'])
-    for i in range(22):
-        x=-28+i*27
-        top=8+92*sin(i*.82)
-        b.line(f'M{x} {top:.1f}Q{x+38} 255 {x-8} 689',
-               ['#244443','#2d5148','#355b4e','#3f6450','#294b45'][i%5],10+i%5*3)
-    b.bands(24,142,664,['#3b6956','#4c7a60','#547f65','#31554c'],3,20,(-42,581))
+    trees=[(-20,18,39,34),(65,30,92,25),(122,5,112,13),(210,-35,235,31),
+           (363,-19,332,29),(441,1,419,17),(527,-26,494,36)]
+    for i,(x,top,foot,width) in enumerate(trees):
+        bend=(foot-x)*.38
+        b.line(f'M{x} {top}Q{x+bend} 287 {foot} 695',
+               ['#244443','#2d5148','#294b45'][i%3],width,.73)
+        b.line(f'M{x-width*.28:.1f} {top+45}Q{x+bend-8:.1f} 245 {foot-7} 575',
+               ['#486652','#42614e','#35564a'][i%3],width*.24,.72)
+        side=-1 if i%2==0 else 1
+        b.line(f'M{x+bend:.1f} 338Q{x+side*36} 215 {x+side*93} {147+i%3*37}',
+               '#36564b',width*.23,.62)
+    b.line('M385 133Q420 89 475 62','#35594c',7,.54)
+    # Flecks follow local arching foliage, with quieter marks in the distance.
+    for i in range(24):
+        x=36+(i*79)%469
+        y=161+(i*47)%453
+        dx=19+i%5*5
+        dy=(-1 if x<270 else 1)*(8+i%4*4)
+        b.line(f'M{x} {y}q{dx*.48:.1f} {dy*.18:.1f} {dx} {dy}',
+               ['#517a5d','#3c6553','#648063','#406953'][i%4],2.4+i%3*.6,.65)
     for x,y,tx,ty,reach in [(38,683,78,310,39),(115,670,77,455,33),(442,699,405,373,51),
                             (516,694,478,337,46),(373,704,391,449,34),(17,714,21,461,34)]:
         sprig(b,x,y,tx,ty,8,['#56755b','#709670','#85a56b','#547d63'],reach)
-    r=b.random
-    for i in range(33):
-        x,y=r.uniform(22,519),r.uniform(143,580)
-        b.line(f'M{x:.1f} {y:.1f}q2 -2 5 -1',['#e9cd78','#b4c77c','#e2b979'][i%3],2.4+i%3)
+    lights=[(63,276),(102,374),(139,245),(226,319),(270,466),(308,218),
+            (338,373),(394,302),(431,475),(468,221),(501,530)]
+    for i,(x,y) in enumerate(lights):
+        intensity=.44+.13*(i%4)
+        b.line(f'M{x-6} {y+1}q5 -4 11 -3','#9ba765',8+i%3*2,intensity*.30)
+        b.line(f'M{x-3} {y}q3 -2 7 -1','#c6bc70',4.1,intensity*.72)
+        b.line(f'M{x} {y}l{1.5+i%3} -1','#f3db87',1.7+i%3*.5,intensity)
     b.bands(13,642,977,['#50674c','#576848','#5d6a4b','#62704d'],36,7,(-56,604))
-    b.bands(21,656,952,['#7b855d','#8f8f65','#576e54','#a19b67'],3.4,15,(-35,580))
+    for i in range(21):
+        y=679+i*13
+        x=-28+(i*83)%346
+        reach=75+(i*31)%137
+        b.line(f'M{x} {y}q{reach*.51:.1f} {7+i%4*4} {reach} {i%5*4-16}',
+               ['#78805a','#8a885e','#536b52','#a39962'][i%4],2.7+i%3*.6,.74)
 
 
 def harbor(b):
@@ -455,6 +477,32 @@ def label_lighting(defs, patch, patch_index, width, ambient):
     patch.set('fill',f'url(#{identity})')
 
 
+def directional_light(bottle, glass):
+    bottle_lights = [
+        ('M150 356', 'M149 357Q132 370 126 389', '#fff0c6', 4.6, .96),
+        ('M227 345', 'M231 353Q257 382 263 419L268 495', '#749284', 2.3, .32),
+        ('M123 694', 'M126 699Q138 716 161 720', '#ebdcc0', 3, .84),
+        ('M174 225', 'M173 235L175 282', '#e9efcf', 3.4, .91),
+        ('M211 222', 'M212 237L211 307', '#8ba79b', 1.75, .40),
+        ('M119.4 573.6', 'M138 425Q148 421 163 421', '#f2e3b6', 2.8, .80),
+        ('M203.9 725.4', 'M125 690L129 700', '#f1e0bd', 2.0, .88),
+    ]
+    glass_lights = [
+        ('M373 653', 'M373 661Q377 700 369 725M322 758Q342 769 364 769', '#e0d5a6', 2.2, .68),
+        ('M304 509Q376 478', 'M307 509Q322 502 349 498', '#fff1c9', 4.1, .99),
+        ('M306 557', 'M311 557Q342 547 391 548', '#ece4b5', 2.8, .80),
+        ('M311 519', 'M315 529Q325 569 338 600', '#fce9b7', 3.8, .88),
+        ('M452 516', 'M448 530Q432 605 408 637', '#91aa92', 2.1, .39),
+        ('M433 532', 'M432 539Q428 562 424 576', '#a7b49b', 1.7, .48),
+        ('M292 522', 'M293 523L329 512', '#fff1c2', 3.2, .96),
+        ('M302 527', 'M345 515Q377 507 406 502', '#b9b18d', 1.9, .54),
+    ]
+    for group, lights in ((bottle,bottle_lights),(glass,glass_lights)):
+        for prefix,shape,color,width,opacity in lights:
+            mark=next(e for e in group if e.get('class') and e.get('d','').startswith(prefix))
+            mark.attrib.update({'d':shape,'stroke':color,'stroke-width':str(width),'opacity':str(opacity)})
+
+
 def paint_label(bottle, defs, slug, label, ambient):
     trace=ET.parse(HERE/'labels'/'vector'/f'{slug}.svg').getroot()
     paths=trace.findall(f'{{{SVG}}}path')
@@ -555,6 +603,7 @@ def scene(source, slug, config):
     named(root,'title').text=title
     named(root,'desc').text=f'A Van Gogh–inspired painting for Nowhere’s End {label}, with {description}.'
     paint_liquid(bottle,defs,slug)
+    directional_light(bottle,glass)
     paint_label(bottle,defs,slug,label,bottle_color)
     assert len([e for e in root.iter() if e.get('data-start') is not None])==3500
     result=ET.tostring(root,encoding='unicode').replace(' />','/>')
