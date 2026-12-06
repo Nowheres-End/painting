@@ -296,69 +296,74 @@ COLA_IDS = {
 }
 
 
-def label_path_mask(defs, path, index, start, duration):
+def label_patch_bounds(path):
     coordinates = [float(value) for value in re.findall(r'-?\d+(?:\.\d+)?',path.get('d'))]
     tx,ty = [float(value) for value in re.findall(r'-?\d+(?:\.\d+)?',path.get('transform','translate(0,0)'))]
     xs,ys = coordinates[::2],coordinates[1::2]
-    x0,x1 = min(xs)+tx,max(xs)+tx
-    y0,y1 = min(ys)+ty,max(ys)+ty
-    width,height = x1-x0,y1-y0
-    cx,cy = (x0+x1)/2,(y0+y1)/2
-    if width >= height:
-        route=f'M{x0-5:.2f} {cy:.2f}H{x1+5:.2f}'
-        size=height+2
-    else:
-        route=f'M{cx:.2f} {y0-5:.2f}V{y1+5:.2f}'
-        size=width+2
+    return min(xs)+tx,min(ys)+ty,max(xs)+tx,max(ys)+ty
+
+
+def label_path_mask(defs, bounds, index, start, durations):
+    x0,y0,x1,y1=bounds
+    width,height=x1-x0,y1-y0
     mask_id=f'label-pigment-{index}'
     mask=element('mask',id=mask_id,maskUnits='userSpaceOnUse',x=f'{x0-3:.2f}',y=f'{y0-3:.2f}',
                  width=f'{width+6:.2f}',height=f'{height+6:.2f}',style='mask-type:alpha')
-    mask.append(element('path',d=route,stroke_width=f'{size:.2f}',pathLength=1,
-                        data_start=start,data_duration=duration,**{'class':'bristle'}))
+    horizontal = width >= height
+    span = (height if horizontal else width) / len(durations)
+    for i,duration in enumerate(durations):
+        center = (y0 if horizontal else x0) + (i + .5) * span
+        a,b = (x0-5,x1+5) if horizontal else (y0-5,y1+5)
+        if i % 2:
+            a,b=b,a
+        route=f'M{a:.2f} {center:.2f}H{b:.2f}' if horizontal else f'M{center:.2f} {a:.2f}V{b:.2f}'
+        mask.append(element('path',d=route,stroke_width=f'{span+1.3:.2f}',pathLength=1,
+                            data_start=start,data_duration=duration,**{'class':'bristle'}))
+        start+=duration
     defs.append(mask)
     return mask_id
 
 
 def paint_label(bottle, defs, slug, label):
-    trace = ET.parse(HERE/'labels'/'vector'/f'{slug}.svg').getroot()
-    old = next(e for e in bottle if e.get('mask')=='url(#detail-paint-4)')
-    old_mask = next(e for e in defs if e.get('id')=='detail-paint-4')
-    paper = next(e for e in bottle if e.get('clip-path')=='url(#label)' and e is not old)
-    paper_strokes = list(paper)
-    end_of_paper = int(paper_strokes[-1].get('data-start'))
-    last_pass = old_mask[0]
-    closing_start = int(last_pass.get('data-start'))
-    # Transfer paint time from redundant cream-paper marks to the colored artwork.
-    reassigned = len(trace)-1
-    assert 0 < reassigned < len(paper_strokes)
-    remove = set(paper_strokes[:reassigned])
-    retained = paper_strokes[reassigned:]
-    extra = [e for e in bottle if e.get('data-start') and
-             end_of_paper < int(e.get('data-start')) < closing_start]
-    cursor=int(paper_strokes[0].get('data-start'))
-    for e in retained + extra:
-        e.set('data-start',str(cursor))
-        cursor+=int(e.get('data-duration'))
-    paper[:] = retained
-    label_area=element('g',clip_path='url(#label)',aria_label=f'{label} bottle label',
+    trace=ET.parse(HERE/'labels'/'vector'/f'{slug}.svg').getroot()
+    paths=trace.findall(f'{{{SVG}}}path')
+    die_cut=named(trace,'label-die-cut')
+    defs.append(die_cut)
+    children=list(bottle)
+    first=next(i for i,e in enumerate(children) if e.get('mask')=='url(#detail-paint-3)')
+    last=next(i for i,e in enumerate(children) if e.get('mask')=='url(#detail-paint-4)')
+    old_masks=[named(defs,name) for name in ('detail-paint-3','detail-paint-4')]
+    timeline=sorted((int(e.get('data-start')),int(e.get('data-duration')))
+                    for stage in [*children[first:last+1],*old_masks]
+                    for e in stage.iter() if e.get('data-start') is not None)
+    assert all(t+d==u for (t,d),(u,_) in zip(timeline,timeline[1:]))
+    for mask in old_masks:
+        defs.remove(mask)
+
+    label_area=element('g',clip_path='url(#bottle)',aria_label=f'{label} bottle label',
                        data_source=f'https://www.ttbonline.gov/colasonline/viewColaDetails.do?action=publicFormDisplay&ttbid={COLA_IDS[slug]}')
     width,height=float(trace.get('width')),float(trace.get('height'))
-    scale=min(102/width,157/height)
-    art=element('g',id='bottle-label',transform=f'translate({195-width*scale/2:.4f} 468) scale({scale:.6f})')
+    art=element('g',id='bottle-label',clip_path='url(#label-die-cut)',
+                transform=f'translate(111 439) scale({164/width:.6f} {278/height:.6f})')
     label_area.append(art)
-    durations=[int(e.get('data-duration')) for e in paper_strokes if e in remove]
-    durations.append(int(last_pass.get('data-duration')))
-    # Let the broad initial color pass take the time of the previous label sweep.
-    durations=durations[-1:]+durations[:-1]
-    for index,(patch,duration) in enumerate(zip(trace,durations)):
-        mask=label_path_mask(defs,patch,index,cursor,duration)
+    bounds=[label_patch_bounds(path) for path in paths]
+    areas=[(x1-x0)*(y1-y0) for x0,y0,x1,y1 in bounds]
+    passes=[1]*len(paths)
+    # Use extra passes to lay down wider shapes in separate strips.
+    for _ in range(len(timeline)-len(paths)):
+        i=max(range(len(paths)),key=lambda i:areas[i]/passes[i]**2)
+        passes[i]+=1
+    cursor=0
+    for index,(patch,box,count) in enumerate(zip(paths,bounds,passes)):
+        start=timeline[cursor][0]
+        durations=[duration for _,duration in timeline[cursor:cursor+count]]
+        mask=label_path_mask(defs,box,index,start,durations)
         brush=element('g',mask=f'url(#{mask})')
         brush.append(patch)
         art.append(brush)
-        cursor+=duration
-    assert cursor==closing_start+int(last_pass.get('data-duration'))
-    defs.remove(old_mask)
-    bottle[list(bottle).index(old)]=label_area
+        cursor+=count
+    assert cursor==len(timeline)
+    bottle[first:last+1]=[label_area]
 
 
 def scene(source, slug, config):
