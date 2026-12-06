@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#c4ad83">
-  <title>The Green Hour</title>
+  <title>The Absinthe Keeper</title>
   <style>
     html { background: #c4ad83; }
     body { margin: 0; }
@@ -42,7 +42,7 @@
 </head>
 <body>
   <main>
-    <iframe id="painting" class="changing" title="The Green Hour, a Van Gogh–inspired still life of a Nowheres End absinthe bottle, a clouded glass, and wormwood" tabindex="-1"></iframe>
+    <iframe id="painting" class="changing" title="The Absinthe Keeper, a Van Gogh–inspired portrait in a lamplit absinthe room" tabindex="-1"></iframe>
     <svg id="peel" class="peel" viewBox="0 0 540 960" aria-hidden="true" hidden>
       <defs>
         <linearGradient id="fold-light" gradientUnits="userSpaceOnUse">
@@ -61,11 +61,12 @@
     </svg>
     <div id="canvas-gesture" aria-hidden="true"></div>
     <noscript>
-      <iframe src="chloris-verte.svg?v=34#still" title="The Green Hour with the Chloris Verte bottle label" tabindex="-1"></iframe>
+      <iframe src="absinthe-keeper.svg?v=35#still" title="The Absinthe Keeper" tabindex="-1"></iframe>
     </noscript>
   </main>
   <script>
     const editions = [
+      ['absinthe-keeper', 'The Absinthe Keeper'],
       ['chloris-verte', 'The Green Hour · Chloris Verte'],
       ['boheme-bleue', 'The Blue Harbor · Bohème Bleue'],
       ['crimson', 'The Crimson Garden · Crimson'],
@@ -94,7 +95,7 @@
     function showEdition() {
       const [slug, title] = editions[editionIndex];
       const {elapsed} = canvases[editionIndex];
-      const source = new URL(slug + '.svg?v=34', document.baseURI);
+      const source = new URL(slug + '.svg?v=35', document.baseURI);
       if (elapsed > 0) source.searchParams.set('elapsed', elapsed.toFixed(3));
       holdTimer = undefined;
       document.title = title;

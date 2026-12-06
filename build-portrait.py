@@ -1,0 +1,181 @@
+"""Build the animated opening portrait from a local reference photograph."""
+from argparse import ArgumentParser
+from math import atan2, cos, exp, hypot, pi, sin
+from pathlib import Path
+from random import Random
+from xml.etree import ElementTree as ET
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
+
+WIDTH, HEIGHT = 540, 960
+SVG = 'http://www.w3.org/2000/svg'
+ET.register_namespace('', SVG)
+LINEN = (196, 173, 131)
+
+
+def node(tag, **attrs):
+    return ET.Element(f'{{{SVG}}}{tag}', {key.replace('_', '-'): str(value) for key, value in attrs.items()})
+
+
+def reference(path):
+    image = ImageOps.exif_transpose(Image.open(path)).convert('RGB')
+    # Remove the photographed print edge and retain both the lamp and the figure.
+    image = image.crop((10, 10, image.width - 10, image.height - 13))
+    middle = image.resize((WIDTH, 748), Image.Resampling.LANCZOS)
+    sample = np.asarray(middle, dtype=np.float32)
+    field = np.empty((HEIGHT, WIDTH, 3), dtype=np.float32)
+    top = 91
+    field[top:top + len(sample)] = sample
+    for row in range(top):
+        weight = (top - row) / top
+        field[row] = sample[min(int(weight * 26),len(sample)-1)] * (1 - weight * .46) + np.array([37,43,47]) * weight * .46
+    for row in range(top + len(sample), HEIGHT):
+        weight = (row - top - len(sample)) / (HEIGHT - top - len(sample))
+        field[row] = sample[-1 - int(weight * 23)] * (1 - weight * .38) + np.array([37,29,36]) * weight * .38
+    value = field.mean(axis=2, keepdims=True)
+    darkness = np.clip((122 - value) / 108, 0, 1)
+    red = np.clip((field[:,:,0:1] - field[:,:,1:2]-10)/65,0,1)
+    grade = value + (field-value)*1.46
+    grade += darkness * (1-red*.68) * np.array([-12,7,37])
+    grade += np.clip((value-100)/126,0,1) * np.array([18,9,-4])
+    return Image.fromarray(np.uint8(np.clip(grade,0,255)))
+
+
+class BrushStudy:
+    def __init__(self, source):
+        self.photo = source
+        self.random = Random(8121)
+        self.surface = Image.new('RGB', (WIDTH,HEIGHT), LINEN)
+        self.composite = ImageDraw.Draw(self.surface)
+        self.paths = []
+
+    @staticmethod
+    def sample(field, x, y):
+        return field[max(0,min(HEIGHT-1,round(y))),max(0,min(WIDTH-1,round(x)))]
+
+    @staticmethod
+    def subject(x,y):
+        # Spend the finest marks on the face, his hand, and the glass and bottles.
+        value = 1
+        for cx,cy,rx,ry,weight in [(391,279,67,91,1.35),(417,498,72,58,.65),
+                                   (92,603,66,104,.75),(190,598,95,75,.55),
+                                   (257,222,118,125,.35)]:
+            value += weight * exp(-((x-cx)/rx)**2-((y-cy)/ry)**2)
+        return value
+
+    def mark(self, x, y, radius, field, gray, coarse=False):
+        r = self.random
+        gx = float(self.sample(gray,x+radius*.65,y))-float(self.sample(gray,x-radius*.65,y))
+        gy = float(self.sample(gray,x,y+radius*.65))-float(self.sample(gray,x,y-radius*.65))
+        edge = hypot(gx,gy)
+        if edge > 7:
+            direction = atan2(gy,gx)+pi/2+r.uniform(-.22,.22)
+        else:
+            direction = .52*sin(x/102+y/145)+.34*cos(y/85)
+        ux,uy=cos(direction),sin(direction)
+        length=min(41.4, radius*r.uniform(2.4,3.65))
+        if coarse:
+            length=min(41.4,length)
+        x0,y0=x-ux*length*.52,y-uy*length*.52
+        x1,y1=x+ux*length*.48,y+uy*length*.48
+        bend=r.uniform(-.29,.29)*length
+        xq,yq=x-uy*bend,y+ux*bend
+        width=radius*r.uniform(1.35,2.02)
+        opacity=.91 if coarse else r.uniform(.88,1)
+        pigment=self.sample(field,x,y)
+        hue=r.uniform(-6,6) if coarse else r.uniform(-10,10)
+        color=tuple(round(max(0,min(255,float(v)+hue + bias))) for v,bias in zip(pigment,(3,0,-2)))
+        painted=f'M{x0:.2f} {y0:.2f}Q{xq:.2f} {yq:.2f} {x1:.2f} {y1:.2f}'
+        self.paths.append((painted,color,width,opacity))
+
+        points=[((1-t)**2*x0+2*(1-t)*t*xq+t*t*x1,
+                 (1-t)**2*y0+2*(1-t)*t*yq+t*t*y1)
+                for t in (i/6 for i in range(7))]
+        self.composite.line(points,fill=color,width=max(1,round(width)),joint='curve')
+        for xx,yy in (points[0],points[-1]):
+            half=width/2
+            self.composite.ellipse((xx-half,yy-half,xx+half,yy+half),fill=color)
+
+    def layer(self, radius, count, spacing, region=(0, 0, WIDTH, HEIGHT)):
+        blur = radius*.40
+        field = np.asarray(self.photo.filter(ImageFilter.GaussianBlur(blur)),dtype=np.int16)
+        gray = field[:,:,0]*.22 + field[:,:,1]*.66 + field[:,:,2]*.12
+        current = np.asarray(self.surface,dtype=np.int16)
+        error = np.abs(field-current).mean(axis=2)
+        r = self.random
+        choices=[]
+        left,top,right,bottom=region
+        for y0 in range(top,bottom,spacing):
+            for x0 in range(left,right,spacing):
+                x = min(right-1,x0+r.randrange(spacing))
+                y = min(bottom-1,y0+r.randrange(spacing))
+                score = (error[y,x] + r.uniform(0,8))*self.subject(x,y)
+                choices.append((score,x,y))
+        chosen=sorted(choices,reverse=True)[:count]
+        assert len(chosen)==count
+        # Move through small contiguous areas before moving up to the next layer.
+        chosen.sort(key=lambda item:(item[2]//76, item[1]//80, -item[0]))
+        for _,x,y in chosen:
+            self.mark(x,y,radius,field,gray)
+
+    def paint(self):
+        source=np.asarray(self.photo.filter(ImageFilter.GaussianBlur(14)),dtype=np.int16)
+        gray=source[:,:,0]*.22+source[:,:,1]*.66+source[:,:,2]*.12
+        for row in range(24):
+            xs=range(13) if row%2==0 else range(12,-1,-1)
+            for column in xs:
+                self.mark(column*(WIDTH-1)/12,row*(HEIGHT-1)/23,27,source,gray,True)
+        for radius,count,spacing in [(16,510,23),(9,770,14),(5,830,9),(2.8,530,5)]:
+            self.layer(radius,count,spacing)
+        for region,count in [((324,173,464,357),276),((352,459,474,558),72),
+                             ((39,429,121,662),89),((133,509,263,666),111)]:
+            self.layer(2.05,count,3,region)
+        assert len(self.paths)==3500
+
+
+def render(study, destination):
+    root=node('svg',width='100%',height='100%',viewBox='0 0 540 960',
+              role='img',aria_labelledby='title desc')
+    title=node('title',id='title'); title.text='The Absinthe Keeper'
+    desc=node('desc',id='desc')
+    desc.text='A painted portrait of the absinthe keeper beside a lamplit cabinet, glass fountain, and bottles.'
+    style=node('style')
+    style.text=('.mark {fill:none;stroke-linecap:round;stroke-linejoin:round}'
+                '.playing :is([data-start], [data-load]):not([data-drawn]) {visibility:hidden}')
+    defs=node('defs')
+    clip=node('clipPath',id='portrait-edge')
+    clip.append(node('rect',width=WIDTH,height=HEIGHT))
+    defs.append(clip)
+    pattern=node('pattern',id='portrait-linen',width=5,height=5,patternUnits='userSpaceOnUse')
+    pattern.append(node('path',d='M1 0V5M0 1H5',stroke='#cbbb87',stroke_width=1,opacity='.05'))
+    pattern.append(node('path',d='M3 0V5M0 3H5',stroke='#20182d',stroke_width=1,opacity='.10'))
+    defs.append(pattern)
+    root.extend([title,desc,style,defs])
+    painting=node('g',clip_path='url(#portrait-edge)')
+    painting.append(node('rect',width=WIDTH,height=HEIGHT,fill='#c4ad83'))
+    elapsed=0
+    for index,(d,pigment,width,opacity) in enumerate(study.paths):
+        duration=530 if index<312 else 362+(index*137)%108
+        color='#'+''.join(f'{value:02x}' for value in pigment)
+        path=node('path',d=d,stroke=color,stroke_width=f'{width:.2f}',opacity=f'{opacity:.2f}',
+                  pathLength=1,data_start=elapsed,data_duration=duration,**{'class':'mark'})
+        if index<312:
+            path.set('data-paint-order','fixed')
+        painting.append(path)
+        elapsed+=duration
+    painting.append(node('rect',width=WIDTH,height=HEIGHT,fill='url(#portrait-linen)',pointer_events='none'))
+    root.append(painting)
+    root.append(node('script',href='paint.js?v=11'))
+    ET.indent(root)
+    destination.write_text(ET.tostring(root,encoding='unicode')+'\n')
+
+
+if __name__ == '__main__':
+    parser=ArgumentParser(description=__doc__)
+    parser.add_argument('photo',type=Path)
+    parser.add_argument('--output',type=Path,default=Path(__file__).with_name('absinthe-keeper.svg'))
+    args=parser.parse_args()
+    study=BrushStudy(reference(args.photo))
+    study.paint()
+    render(study,args.output)
