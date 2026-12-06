@@ -360,9 +360,22 @@ def label_path_mask(defs, bounds, index, start, durations):
         a,b = (x0-5,x1+5) if horizontal else (y0-5,y1+5)
         if i % 2:
             a,b=b,a
-        route=f'M{a:.2f} {center:.2f}H{b:.2f}' if horizontal else f'M{center:.2f} {a:.2f}V{b:.2f}'
-        mask.append(element('path',d=route,stroke_width=f'{span+1.3:.2f}',pathLength=1,
-                            data_start=start,data_duration=duration,**{'class':'bristle'}))
+        bristles=5 if span>=8 else (3 if span>=4 else 1)
+        row=element('g',data_start=start,data_duration=duration)
+        lane=span/bristles
+        for j in range(bristles):
+            offset=(j-(bristles-1)/2)*lane
+            cross=center+offset
+            bend=min(.9,lane*.4)*sin(index*.71+i*.53+j*.82)
+            middle=(a+b)/2
+            route=(f'M{a:.2f} {cross:.2f}Q{middle:.2f} {cross+bend:.2f} {b:.2f} {cross:.2f}'
+                   if horizontal else
+                   f'M{cross:.2f} {a:.2f}Q{cross+bend:.2f} {middle:.2f} {cross:.2f} {b:.2f}')
+            opacity=1 if bristles==1 else (.83,.99,.91,1,.85)[j]
+            row.append(element('path',d=route,stroke_width=f'{lane+1.3:.2f}',pathLength=1,
+                               opacity=opacity,style=f'--lag:{.007+(j*7%11)*.0024:.4f}',
+                               **{'class':'bristle'}))
+        mask.append(row)
         start+=duration
     defs.append(mask)
     return mask_id

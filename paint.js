@@ -13,7 +13,6 @@
   }
 
   const showStill = reducedMotion.matches || location.hash === '#still';
-
   const strokes = Array.from(svg.querySelectorAll('[data-start]'), element => ({
     element,
     order: Number(element.dataset.start),
@@ -31,85 +30,149 @@
     target.getAttribute('mask').slice(5, -1), target,
   ]));
 
-  function canvasScale(tip) {
-    const target = maskTargets.get(tip.closest('mask')?.id);
+  function canvasScale(tip, target) {
     let matrix = toCanvas.multiply(tip.getCTM());
     if (target) matrix = toCanvas.multiply(target.getCTM()).multiply(matrix);
     const {a, b, c, d} = matrix;
-    // The largest stretch keeps a load within its limit through scaled masks.
     return (Math.hypot(a + d, b - c) + Math.hypot(a - d, b + c)) / 2;
+  }
+
+  function makePart(tip, length, count, index, seed, trimScale) {
+    const step = length / count;
+    const width = Number(tip.getAttribute('stroke-width'));
+    const phase = seed * .014 + index * 2.399;
+    const boundary = i => i === 0 || i === count ? i * step :
+      (i + .065 * Math.sin(i * 2.11 + seed * .009)) * step;
+    const trim = Math.min(step * trimScale, width + 1.7);
+    const start = boundary(index) + trim * (.36 + .12 * Math.sin(phase));
+    const end = boundary(index + 1) - trim * (.64 + .12 * Math.cos(phase));
+    const samples = Math.max(3, Math.ceil((end - start) / 4));
+    const points = [];
+    let previous;
+    const bend = Math.min(2.3, step * .075) * Math.sin(phase);
+    for (let i = 0; i <= samples; i++) {
+      const t = i / samples;
+      const at = start + (end - start) * t;
+      const point = tip.getPointAtLength(at);
+      const before = tip.getPointAtLength(Math.max(0, at - .6));
+      const after = tip.getPointAtLength(Math.min(length, at + .6));
+      const dx = after.x - before.x;
+      const dy = after.y - before.y;
+      const norm = Math.hypot(dx, dy) || 1;
+      const shift = bend * (.32 + .68 * Math.sin(Math.PI * t));
+      const continues = previous && Math.hypot(point.x - previous.x, point.y - previous.y)
+        <= (end - start) / samples + .6;
+      points.push((continues ? 'L' : 'M') + (point.x - dy / norm * shift).toFixed(2)
+        + ' ' + (point.y + dx / norm * shift).toFixed(2));
+      previous = point;
+    }
+
+    const part = tip.cloneNode(false);
+    part.removeAttribute('id');
+    part.removeAttribute('data-start');
+    part.removeAttribute('data-duration');
+    part.setAttribute('d', points.join(''));
+    if (trimScale >= .2 && width > 12) part.style.strokeLinecap = 'butt';
+    return part;
+  }
+
+  function separatePaintLoads(stroke, lengths, trimScale) {
+    const parts = Array.from({ length: stroke.loads }, (_, index) => {
+      const element = document.createElementNS(svg.namespaceURI, 'g');
+      element.setAttribute('data-load', '');
+      const tips = stroke.tips.map((tip, i) =>
+        makePart(tip, lengths[i], stroke.loads, index, stroke.order, trimScale));
+      element.append(...tips);
+      return {element, tips};
+    });
+
+    if (stroke.element.localName === 'path') {
+      const group = document.createElementNS(svg.namespaceURI, 'g');
+      group.setAttribute('data-start', stroke.order);
+      group.setAttribute('data-duration', stroke.duration);
+      stroke.element.replaceWith(group);
+      stroke.element = group;
+    }
+    stroke.element.replaceChildren(...parts.map(part => part.element));
+    stroke.parts = parts;
+    stroke.finishedParts = 0;
   }
 
   let recordedDuration = 0;
   for (const stroke of strokes) {
+    const mask = stroke.element.closest('mask');
+    const target = maskTargets.get(mask?.id);
+    const lengths = stroke.tips.map(tip => tip.getTotalLength());
     let distance = 0;
     let brushWidth = 0;
-    for (const tip of stroke.tips) {
-      const scale = canvasScale(tip) * centimetersPerUnit;
-      distance = Math.max(distance, tip.getTotalLength() * scale);
+    for (const [i, tip] of stroke.tips.entries()) {
+      const scale = canvasScale(tip, target) * centimetersPerUnit;
+      distance = Math.max(distance, lengths[i] * scale);
       brushWidth += Number(tip.getAttribute('stroke-width')) * scale;
     }
-    const paintLoad = Math.min(6, 1.2 + brushWidth * 1.65);
+    const paintsLabel = target?.closest('#bottle-label');
+    const paintsLandscape = target?.closest('[aria-label="Painted landscape"]');
+    const independent = distance > 6 && (!mask || paintsLabel || paintsLandscape);
+    const paintLoad = independent ? Math.min(5.1, 2.6 + brushWidth * 1.35)
+      : Math.min(6, 1.2 + brushWidth * 1.65);
     const minimumLengthLimit = Math.max(1, Math.floor(distance / 1.2));
     stroke.loads = Math.max(1, Math.min(minimumLengthLimit, Math.ceil(distance / paintLoad)));
-    if (distance > 6 && stroke.loads > 1 && stroke.tips.length === 1 &&
-        !stroke.element.closest('mask')) {
-      const {width, height} = stroke.element.getBBox();
-      if (height > width * 1.15) {
-        const step = 1 / stroke.loads;
-        const thin = brushWidth / centimetersPerUnit <= 5;
-        const gapCm = thin ? brushWidth + .12 : 3.6 * centimetersPerUnit;
-        stroke.gaps = Array.from({ length: stroke.loads - 1 }, (_, i) => {
-          const variation = 1 + .22 * Math.sin(i * 2.37 + stroke.order);
-          return Math.min(step * .33, gapCm * variation / distance);
-        });
-        if (!thin) stroke.element.style.strokeLinecap = 'butt';
-      }
+    if (independent) {
+      const broadMark = paintsLandscape || brushWidth / centimetersPerUnit >= 13;
+      separatePaintLoads(stroke, lengths, broadMark ? .035 : paintsLabel ? .12 : .22);
     }
     stroke.start = recordedDuration;
     recordedDuration += stroke.duration + (stroke.loads - 1) * reloadWeight;
     stroke.end = recordedDuration;
   }
-  if (!showStill) svg.classList.add('playing');
+
+  if (showStill) {
+    complete();
+    return;
+  }
+  svg.classList.add('playing');
 
   let next = 0;
   let active;
   let started;
   let frame;
 
-  function finish(stroke) {
-    stroke.element.setAttribute('data-drawn', '');
-    for (const tip of stroke.tips) {
+  function finish(mark) {
+    mark.element.setAttribute('data-drawn', '');
+    for (const tip of mark.tips) {
       tip.removeAttribute('stroke-dasharray');
       tip.removeAttribute('stroke-dashoffset');
     }
-    if (stroke.gaps) paintBrokenLine(stroke, stroke.loads - 1, 1);
   }
 
-  function paintBrokenLine(stroke, load, fraction) {
-    const step = 1 / stroke.loads;
-    const segments = stroke.gaps.slice(0, load).flatMap(gap => [step - gap, gap]);
-    segments.push(fraction * (step - (stroke.gaps[load] ?? 0)), 2);
-    stroke.tips[0].setAttribute('stroke-dasharray', segments.join(' '));
-  }
-
-  function showFinished() {
-    for (const stroke of strokes) {
-      if (stroke.gaps) paintBrokenLine(stroke, stroke.loads - 1, 1);
+  function finishStroke(stroke) {
+    if (stroke.parts) {
+      for (const part of stroke.parts) finish(part);
     }
-    complete();
+    finish(stroke);
   }
 
-  if (showStill) {
-    showFinished();
-    return;
+  function draw(mark, progress, pressure, loadCount) {
+    if (active !== mark) {
+      active = mark;
+      for (const tip of mark.tips) tip.setAttribute('stroke-dasharray', '1.001 2');
+    }
+
+    if (progress >= .015 && !mark.element.hasAttribute('data-drawn')) {
+      mark.element.setAttribute('data-drawn', '');
+    }
+    for (const tip of mark.tips) {
+      const lag = Number(tip.style.getPropertyValue('--lag') || 0);
+      const offset = 1 - progress + lag * Math.sin(Math.PI * pressure) / loadCount;
+      tip.setAttribute('stroke-dashoffset', offset.toFixed(4));
+    }
   }
 
   function tick(now) {
     started ??= now;
     const elapsed = (now - started) * recordedDuration / playbackDuration;
 
-    while (next < strokes.length && strokes[next].end <= elapsed) finish(strokes[next++]);
+    while (next < strokes.length && strokes[next].end <= elapsed) finishStroke(strokes[next++]);
     if (next === strokes.length) {
       complete();
       return;
@@ -121,25 +184,15 @@
       const load = Math.floor(position);
       const phase = position - load;
       const drawFraction = load + 1 < stroke.loads ? 1 - reloadFraction : 1;
-      const drawProgress = Math.min(1, phase / drawFraction);
-      const ink = drawProgress * (1.35 - .35 * drawProgress);
-      const progress = (load + ink) / stroke.loads;
-      if (active !== stroke) {
-        active = stroke;
-        if (!stroke.gaps) {
-          for (const tip of stroke.tips) tip.setAttribute('stroke-dasharray', '1.001 2');
-        }
-      }
+      const progress = Math.min(1, phase / drawFraction);
+      const ink = progress * (1.35 - .35 * progress);
 
-      if (progress >= .015) stroke.element.setAttribute('data-drawn', '');
-      if (stroke.gaps) {
-        paintBrokenLine(stroke, load, ink);
+      if (stroke.parts) {
+        while (stroke.finishedParts < load) finish(stroke.parts[stroke.finishedParts++]);
+        if (!stroke.element.hasAttribute('data-drawn')) stroke.element.setAttribute('data-drawn', '');
+        draw(stroke.parts[load], ink, ink, 1);
       } else {
-        for (const tip of stroke.tips) {
-          const lag = Number(tip.style.getPropertyValue('--lag') || 0);
-          const offset = 1 - progress + lag * Math.sin(Math.PI * ink) / stroke.loads;
-          tip.setAttribute('stroke-dashoffset', offset.toFixed(4));
-        }
+        draw(stroke, (load + ink) / stroke.loads, ink, stroke.loads);
       }
     }
 
@@ -150,7 +203,7 @@
     if (!matches) return;
     cancelAnimationFrame(frame);
     if (active) finish(active);
-    showFinished();
+    complete();
   });
 
   frame = requestAnimationFrame(tick);

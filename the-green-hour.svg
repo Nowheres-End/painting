@@ -3,7 +3,7 @@
 <desc id="desc">Bare linen is gradually covered with blue brushstrokes before a Van Gogh–inspired still life appears, featuring a clear Nowhere’s End absinthe bottle, a clouded glass, a slotted spoon, and wormwood on an ochre table.</desc>
 <style>.mark,.detail-stroke {fill:none;stroke-linecap:round;stroke-linejoin:round}
 .bristle {fill:none;stroke:white;stroke-linecap:round;stroke-linejoin:round}
-.playing [data-start]:not([data-drawn]) {visibility:hidden}</style>
+.playing :is([data-start], [data-load]):not([data-drawn]) {visibility:hidden}</style>
 <defs>
 <clipPath id="canvas-edge"><rect width="540" height="960"/></clipPath>
 <clipPath id="bottle"><path d="M158 211 Q158 202 169 201 L216 201 Q228 202 226 213 L222 302 Q222 326 251 351 Q277 374 278 411 L283 692 Q282 727 245 740 Q196 753 134 740 Q103 732 103 697 L110 417 Q111 375 140 350 Q164 330 163 302Z"/></clipPath>
@@ -7336,5 +7336,5 @@
 <path class="detail-stroke" d="M299.4 831.8 C301.9 831.7 304.0 829.8 305.1 828.1" stroke="#a8ad83" stroke-width="1.15" opacity="0.78" pathLength="1" data-start="1512248" data-duration="422"/>
 
 <rect width="540" height="960" fill="url(#linen)" pointer-events="none"/></g>
-<script href="paint.js?v=8"/>
+<script href="paint.js?v=9"/>
 </svg>
