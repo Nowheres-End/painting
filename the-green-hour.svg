@@ -1410,7 +1410,7 @@
 </g>
 </mask>
 <mask id="detail-paint-4" maskUnits="userSpaceOnUse" x="0" y="0" width="540" height="960" style="mask-type:alpha">
-<g data-start="942557" data-duration="1450">
+<g transform="translate(0 -554) scale(1 2)" data-start="942557" data-duration="1450">
 <path class="bristle" d="M123.0 516.4L129.9 516.4L136.7 516.5L143.6 516.5L150.4 516.6L157.3 516.6L164.1 516.6L171.0 516.6L177.9 516.6L184.7 516.6L191.6 516.5L198.4 516.5L205.3 516.4L212.1 516.3L219.0 516.3L225.9 516.2L232.7 516.1L239.6 516.0L246.4 516.0L253.3 515.9L260.1 515.9L267.0 515.8" stroke-width="11.71" pathLength="1" style="--lag:0.042"/>
 <path class="bristle" d="M123.0 526.0L129.9 526.1L136.7 526.1L143.6 526.1L150.4 526.0L157.3 526.0L164.1 526.0L171.0 525.9L177.9 525.9L184.7 525.8L191.6 525.7L198.4 525.6L205.3 525.6L212.1 525.5L219.0 525.4L225.9 525.4L232.7 525.3L239.6 525.3L246.4 525.3L253.3 525.3L260.1 525.3L267.0 525.3" stroke-width="11.71" pathLength="1" style="--lag:0.028"/>
 <path class="bristle" d="M123.0 535.5L129.9 535.5L136.7 535.4L143.6 535.4L150.4 535.3L157.3 535.2L164.1 535.1L171.0 535.1L177.9 535.0L184.7 534.9L191.6 534.9L198.4 534.8L205.3 534.8L212.1 534.7L219.0 534.7L225.9 534.7L232.7 534.7L239.6 534.7L246.4 534.8L253.3 534.8L260.1 534.9L267.0 535.0" stroke-width="11.71" pathLength="1" style="--lag:0.010"/>
@@ -5053,7 +5053,9 @@
 <path class="detail-stroke" d="M186.5 498.4 C188.7 499.3 191.6 499.9 193.6 500.2" stroke="#86724a" stroke-width="1.15" opacity="0.78" pathLength="1" data-start="942077" data-duration="480"/>
 
 
-<g mask="url(#detail-paint-4)" fill="#293a32" text-anchor="middle" font-family="Georgia, serif"><text x="195" y="535" font-size="18" letter-spacing="1.15">NOWHERES</text><text x="195" y="561" font-size="23" letter-spacing="4">END</text><text x="195" y="586" font-size="10" letter-spacing="2.8">ABSINTHE</text></g>
+<g mask="url(#detail-paint-4)" clip-path="url(#label)">
+<image id="bottle-label" href="labels/chloris-verte.webp" x="144" y="468" width="102" height="157" opacity=".94" aria-label="Chloris Verte bottle label"/>
+</g>
 <path class="detail-stroke" d="M148 512 C154 510 162 509 169 509" stroke="#86724a" stroke-width="1.60" opacity="0.78" pathLength="1" data-start="944007" data-duration="1450"/>
 <path class="detail-stroke" d="M222 572 C229 572 238 571 244 568" stroke="#86724a" stroke-width="1.60" opacity="0.78" pathLength="1" data-start="945457" data-duration="1450"/>
 
@@ -6978,5 +6980,5 @@
 <path class="detail-stroke" d="M299.4 831.8 C301.9 831.7 304.0 829.8 305.1 828.1" stroke="#a8ad83" stroke-width="1.15" opacity="0.78" pathLength="1" data-start="1512248" data-duration="422"/>
 
 <rect width="540" height="960" fill="url(#linen)" pointer-events="none"/></g>
-<script href="paint.js?v=1"/>
+<script href="paint.js?v=2"/>
 </svg>
