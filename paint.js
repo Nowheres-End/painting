@@ -22,6 +22,8 @@
 
   if (strokes.length === 0) return;
   const playbackDuration = 5 * 60 * 1000;
+  const savedTime = Number(new URLSearchParams(location.search).get('elapsed'));
+  const initialTime = Number.isFinite(savedTime) ? Math.min(playbackDuration, Math.max(0, savedTime)) : 0;
   const reloadWeight = 850;
   const reloadFraction = .28;
   const centimetersPerUnit = 73.7 / svg.viewBox.baseVal.width;
@@ -193,16 +195,24 @@
     stroke.end = recordedDuration;
   }
 
+  let next = 0;
+  let active;
+  let started;
+  let frame;
+  let playTime = initialTime;
+
+  window.paintingPlayback = {
+    pause() {
+      cancelAnimationFrame(frame);
+      return completed ? playbackDuration : playTime;
+    },
+  };
+
   if (showStill) {
     complete();
     return;
   }
   svg.classList.add('playing');
-
-  let next = 0;
-  let active;
-  let started;
-  let frame;
 
   function finish(mark) {
     mark.element.setAttribute('data-drawn', '');
@@ -235,9 +245,9 @@
     }
   }
 
-  function tick(now) {
-    started ??= now;
-    const elapsed = (now - started) * recordedDuration / playbackDuration;
+  function renderAt(milliseconds) {
+    playTime = Math.min(milliseconds, playbackDuration);
+    const elapsed = playTime * recordedDuration / playbackDuration;
 
     while (next < playback.length && playback[next].end <= elapsed) finishStroke(playback[next++]);
     if (next === playback.length) {
@@ -263,7 +273,12 @@
       }
     }
 
-    frame = requestAnimationFrame(tick);
+  }
+
+  function tick(now) {
+    started ??= now - initialTime;
+    renderAt(now - started);
+    if (!completed) frame = requestAnimationFrame(tick);
   }
 
   reducedMotion.addEventListener('change', ({matches}) => {
@@ -273,5 +288,6 @@
     complete();
   });
 
-  frame = requestAnimationFrame(tick);
+  if (initialTime > 0) renderAt(initialTime);
+  if (!completed) frame = requestAnimationFrame(tick);
 })();
