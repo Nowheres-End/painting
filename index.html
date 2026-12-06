@@ -13,10 +13,10 @@
       justify-items: center; gap: .9rem; padding: 1rem;
     }
     h1 { margin: 0; font-size: clamp(1.35rem, 3.5vw, 2rem); font-weight: normal; text-align: center; }
-    iframe {
+    img {
       display: block; border: 0; background: #152147; aspect-ratio: 9 / 16;
       width: min(100vw - 2rem, 54svh - 4.5rem, 29rem);
-      min-width: min(100vw - 2rem, 10rem);
+      min-width: min(100vw - 2rem, 10rem); height: auto;
       box-shadow: 0 .7rem 2.8rem #0008;
     }
     button {
@@ -29,11 +29,11 @@
 <body>
   <main>
     <h1>The Orchard After Dusk</h1>
-    <iframe src="the-orchard-after-dusk.svg" title="Animated painting of a moonlit orchard and village"></iframe>
+    <img src="the-orchard-after-dusk.svg" width="1080" height="1920" alt="Animated painting of a moonlit orchard and village">
     <button type="button" hidden>Replay painting</button>
   </main>
   <script>
-    const painting = document.querySelector('iframe');
+    const painting = document.querySelector('img');
     const replay = document.querySelector('button');
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     let replayCount = 0;
