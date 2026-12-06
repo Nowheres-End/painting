@@ -19,6 +19,9 @@
       height: auto;
       box-shadow: 0 .7rem 2.8rem #0008;
     }
+    @media (orientation: landscape) {
+      img { width: min(100vw - 2rem, max(6rem, 56.25svh - 5.75rem), 29rem); }
+    }
     button {
       font: 500 .9rem system-ui, sans-serif; color: inherit; background: #202c40;
       border: 1px solid #91846d; border-radius: .25rem; padding: .55rem .85rem; cursor: pointer;
