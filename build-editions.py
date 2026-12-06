@@ -6,6 +6,8 @@ from random import Random
 import re
 from xml.etree import ElementTree as ET
 
+from palette_order import palette_walk, value
+
 SVG = 'http://www.w3.org/2000/svg'
 ET.register_namespace('', SVG)
 HERE = Path(__file__).parent
@@ -124,33 +126,33 @@ def grain(b, count, near, palette, low=670, high=959):
 
 
 def underpaint(brush, palette):
-    # Finish each curved row before continuing from that edge into the next.
-    # Each pass overlaps the previous one while following the same direction.
+    # Mix discrete colors for the first coat; the contours determine where each
+    # mix goes, and connected areas are painted before the brush changes color.
     def row_height(x, row):
         return 2+row*62 + 8*sin(x/126+row*.19) + 3*sin(x/67+row*.13)
 
     row_count=12
     column_count=12
     colors=[tuple(int(color[i:i+2],16) for i in (1,3,5)) for color in palette]
+    mixes=[]
     for row in range(row_count):
-        reverse=bool(row%2)
-        columns=range(column_count-1,-1,-1) if reverse else range(column_count)
-        tone=row*(len(colors)-1)/(row_count-1)
-        index=int(tone)
-        next_index=min(index+1,len(colors)-1)
-        blend=tone-index
-        for column in columns:
-            x=-2+column*544/(column_count-1)
-            half=21.45+.32*sin(column*1.36+row*.51)
-            start,end=(x+half,x-half) if reverse else (x-half,x+half)
-            y=row_height(x,row)
-            d=f'M{start:.2f} {row_height(start,row):.2f}Q{x:.2f} {y:.2f} {end:.2f} {row_height(end,row):.2f}'
-            shade=2.3*sin(column*1.48+row*.57)
-            rgb=[max(0,min(255,round(a+(b-a)*blend+shade)))
-                 for a,b in zip(colors[index],colors[next_index])]
-            color='#'+''.join(f'{value:02x}' for value in rgb)
-            brush.line(d,color,82+2*sin(column*.85+row*.49))
-            brush.paths[-1].set('data-paint-order','fixed')
+        for column in range(column_count):
+            x,y=column/11,row/11
+            horizon=y + .17*sin(x*pi*1.6+y*2.5) - .08*cos(y*5-x*4)
+            mixes.append(max(0,min(len(palette)-1,round(horizon*(len(palette)-1)))))
+
+    previous=None
+    for cell in palette_walk(mixes,column_count,key=lambda i:value(colors[i])):
+        row,column=divmod(cell,column_count)
+        x=-2+column*544/(column_count-1)
+        half=21.45+.32*sin(column*1.36+row*.51)
+        reverse=previous is not None and column<previous
+        start,end=(x+half,x-half) if reverse else (x-half,x+half)
+        y=row_height(x,row)
+        d=f'M{start:.2f} {row_height(start,row):.2f}Q{x:.2f} {y:.2f} {end:.2f} {row_height(end,row):.2f}'
+        brush.line(d,palette[mixes[cell]],82+2*sin(column*.85+row*.49))
+        brush.paths[-1].set('data-paint-order','fixed')
+        previous=column
     brush.underpaint_count=row_count*column_count
 
 

@@ -35,6 +35,7 @@ let animation;
 let pixels;
 let paintedStroke;
 let strokeNumber = 0;
+let coarseQueue = [];
 let coarseIndex = 0;
 let sampledAt = -Infinity;
 let lastSceneReset = -Infinity;
@@ -92,6 +93,88 @@ function colorError(tier, cell, i) {
     Math.abs(pixels[i + 2] - tier.colors[position + 2])) / 3;
 }
 
+function paintDistance(a, b) {
+  return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+}
+
+function mixCameraPalette(tier) {
+  const colors = Array.from({ length: tier.columns * tier.rows }, (_, cell) => {
+    const i = sourceIndex(...locationInTier(tier, cell));
+    return [pixels[i], pixels[i + 1], pixels[i + 2]];
+  });
+  const swatches = [colors[Math.floor(colors.length / 2)]];
+  while (swatches.length < 9) {
+    let distinct = colors[0];
+    let distance = -1;
+    for (const color of colors) {
+      const nearest = Math.min(...swatches.map(mix => paintDistance(color, mix)));
+      if (nearest > distance) {
+        distinct = color;
+        distance = nearest;
+      }
+    }
+    if (distance < 22 ** 2) break;
+    swatches.push(distinct);
+  }
+
+  let groups = [];
+  for (let round = 0; round < 4; round++) {
+    groups = swatches.map(() => []);
+    for (const [cell, color] of colors.entries()) {
+      let closest = 0;
+      for (let mix = 1; mix < swatches.length; mix++) {
+        if (paintDistance(color, swatches[mix]) < paintDistance(color, swatches[closest])) closest = mix;
+      }
+      groups[closest].push(cell);
+    }
+    if (round === 3) break;
+    for (const [mix, cells] of groups.entries()) {
+      if (!cells.length) continue;
+      swatches[mix] = [0, 1, 2].map(channel =>
+        Math.round(cells.reduce((sum, cell) => sum + colors[cell][channel], 0) / cells.length));
+    }
+  }
+
+  const queue = [];
+  const priority = groups.map((cells, mix) => ({cells, mix})).sort((a, b) => b.cells.length - a.cells.length);
+  let previous = Math.floor(tier.rows * .22) * tier.columns + Math.floor(tier.columns / 2);
+  for (const {cells, mix} of priority) {
+    const remaining = new Set(cells);
+    const frontier = new Set();
+    let seed = previous;
+    while (remaining.size) {
+      let next;
+      let nearest = Infinity;
+      const anchor = frontier.size ? seed : previous;
+      for (const candidate of frontier.size ? frontier : remaining) {
+        const distance = Math.abs(candidate % tier.columns - anchor % tier.columns) +
+          Math.abs(Math.floor(candidate / tier.columns) - Math.floor(anchor / tier.columns));
+        if (distance < nearest) {
+          next = candidate;
+          nearest = distance;
+        }
+      }
+      if (!frontier.size) seed = next;
+      remaining.delete(next);
+      frontier.delete(next);
+      const column = next % tier.columns;
+      const adjacent = [next - tier.columns, next + tier.columns];
+      if (column > 0) adjacent.push(next - 1);
+      if (column < tier.columns - 1) adjacent.push(next + 1);
+      for (const neighbor of adjacent) if (remaining.has(neighbor)) frontier.add(neighbor);
+      queue.push({cell:next, color:swatches[mix]});
+      previous = next;
+    }
+  }
+  return queue;
+}
+
+function loadPalette(now) {
+  coarseQueue = mixCameraPalette(tiers[0]);
+  coarseIndex = 0;
+  lastSceneReset = now;
+}
+
 function capture(now) {
   if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth) return;
   const scale = Math.min(video.videoWidth / sample.width, video.videoHeight / sample.height);
@@ -106,7 +189,11 @@ function capture(now) {
 
   const base = tiers[0];
   const cells = base.columns * base.rows;
-  if (!previousFrame || now - lastSceneReset < 1600) return;
+  if (!previousFrame) {
+    loadPalette(now);
+    return;
+  }
+  if (now - lastSceneReset < 1600) return;
 
   let changed = 0;
   for (let cell = 0; cell < cells; cell++) {
@@ -119,18 +206,15 @@ function capture(now) {
     if (change > 29) changed++;
   }
   if (changed > cells * .46) {
-    coarseIndex = 0;
-    lastSceneReset = now;
+    loadPalette(now);
   }
 }
 
 function chooseMark() {
   const base = tiers[0];
-  if (coarseIndex < base.columns * base.rows) {
-    const row = Math.floor(coarseIndex / base.columns);
-    const offset = coarseIndex % base.columns;
-    coarseIndex++;
-    return [base, row * base.columns + (row % 2 ? base.columns - offset - 1 : offset)];
+  if (coarseIndex < coarseQueue.length) {
+    const {cell, color} = coarseQueue[coarseIndex++];
+    return [base, cell, color];
   }
 
   const tier = tiers[strokeNumber % 13 === 0 ? 0 : strokeNumber % 3 === 0 ? 1 : 2];
@@ -158,14 +242,13 @@ function brushColor(r, g, b, light, tint) {
 }
 
 function newStroke(now) {
-  const [tier, cell] = chooseMark();
+  const [tier, cell, mix] = chooseMark();
   const [cx, cy] = locationInTier(tier, cell);
   const index = sourceIndex(cx, cy);
   const colorSlot = cell * 3;
-  const r = pixels[index];
-  const g = pixels[index + 1];
-  const b = pixels[index + 2];
-  tier.colors.set([r, g, b], colorSlot);
+  const sampled = [pixels[index], pixels[index + 1], pixels[index + 2]];
+  const [r, g, b] = mix || sampled;
+  tier.colors.set(sampled, colorSlot);
 
   const sx = cx * sample.width / width;
   const sy = cy * sample.height / height;
@@ -197,7 +280,7 @@ function newStroke(now) {
       across: (i - (lanes - 1) / 2) * spacing,
       lag: .075 * (.5 + .5 * Math.sin(i * 1.7 + sequence)),
       reach: .90 + .10 * (.5 + .5 * Math.cos(i * 2.3 + sequence)),
-      color: brushColor(r, g, b, [-9, 8, 2, 13, -4][i], 6 * Math.sin(sequence * .63)),
+      color: brushColor(r, g, b, [-9, 8, 2, 13, -4][i], mix ? 0 : 6 * Math.sin(sequence * .63)),
     })),
   };
 }
@@ -325,6 +408,7 @@ async function startCamera(selection) {
 
     sampledAt = -Infinity;
     lastSceneReset = -Infinity;
+    coarseQueue = [];
     coarseIndex = 0;
     strokeNumber = 0;
     for (const tier of tiers) {

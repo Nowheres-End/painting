@@ -8,6 +8,8 @@ from xml.etree import ElementTree as ET
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
+from palette_order import palette_walk, value
+
 WIDTH, HEIGHT = 540, 960
 SVG = 'http://www.w3.org/2000/svg'
 ET.register_namespace('', SVG)
@@ -79,7 +81,7 @@ class BrushStudy:
             return atan2(y-208,x-44)+pi/2
         return .42*sin(x/102+y/145)+.37*cos(y/85)
 
-    def mark(self, x, y, radius, field, gray, coarse=False):
+    def mark(self, x, y, radius, field, gray, coarse=False, mix=None):
         r = self.random
         gx = float(self.sample(gray,x+radius*.65,y))-float(self.sample(gray,x-radius*.65,y))
         gy = float(self.sample(gray,x,y+radius*.65))-float(self.sample(gray,x,y-radius*.65))
@@ -100,7 +102,8 @@ class BrushStudy:
         opacity=.91 if coarse else r.uniform(.88,1)
         pigment=self.sample(field,x,y)
         hue=r.uniform(-6,6) if coarse else r.uniform(-10,10)
-        color=tuple(round(max(0,min(255,float(v)+hue + bias))) for v,bias in zip(pigment,(3,0,-2)))
+        color=mix if mix is not None else tuple(round(max(0,min(255,float(v)+hue + bias)))
+                                                for v,bias in zip(pigment,(3,0,-2)))
         painted=f'M{x0:.2f} {y0:.2f}Q{xq:.2f} {yq:.2f} {x1:.2f} {y1:.2f}'
         self.paths.append((painted,color,width,opacity))
 
@@ -137,10 +140,13 @@ class BrushStudy:
     def paint(self):
         source=np.asarray(self.photo.filter(ImageFilter.GaussianBlur(14)),dtype=np.int16)
         gray=source[:,:,0]*.22+source[:,:,1]*.66+source[:,:,2]*.12
-        for row in range(24):
-            xs=range(13) if row%2==0 else range(12,-1,-1)
-            for column in xs:
-                self.mark(column*(WIDTH-1)/12,row*(HEIGHT-1)/23,27,source,gray,True)
+        grid=[(column*(WIDTH-1)/12,row*(HEIGHT-1)/23)
+              for row in range(24) for column in range(13)]
+        pixels=np.uint8([[self.sample(source,x,y) for x,y in grid]])
+        palette=np.asarray(Image.fromarray(pixels).quantize(colors=14).convert('RGB'))[0]
+        mixes=[tuple(map(int,color)) for color in palette]
+        for i in palette_walk(mixes,13,key=value):
+            self.mark(*grid[i],27,source,gray,True,mix=mixes[i])
         for radius,count,spacing in [(16,510,23),(9,770,14),(5,830,9),(2.8,530,5)]:
             self.layer(radius,count,spacing)
         for region,count in [((324,173,464,357),276),((352,459,474,558),72),
