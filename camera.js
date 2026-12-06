@@ -5,6 +5,7 @@ const cameraChoice = document.querySelector('#camera-choice');
 const specificCameras = document.querySelector('#specific-cameras');
 const stopButton = document.querySelector('#stop');
 const status = document.querySelector('#status');
+const viewport = document.querySelector('main');
 const brush = canvas.getContext('2d', { alpha: false });
 const sample = document.createElement('canvas');
 sample.width = 108;
@@ -38,10 +39,19 @@ let coarseIndex = 0;
 let sampledAt = -Infinity;
 let lastSceneReset = -Infinity;
 let mirror = false;
+let controlsTimer;
 
 function fillLinen() {
   brush.fillStyle = linen;
   brush.fillRect(0, 0, width, height);
+}
+
+function showControls() {
+  clearTimeout(controlsTimer);
+  document.body.classList.remove('controls-hidden');
+  if (stream && !opening) {
+    controlsTimer = setTimeout(() => document.body.classList.add('controls-hidden'), 3000);
+  }
 }
 
 function setControls(message) {
@@ -50,6 +60,7 @@ function setControls(message) {
   cameraChoice.disabled = opening;
   stopButton.hidden = !stream;
   status.textContent = message;
+  showControls();
 }
 
 function pixelIndex(x, y) {
@@ -334,6 +345,10 @@ async function startCamera(selection) {
 }
 
 fillLinen();
+viewport.addEventListener('click', showControls);
+window.addEventListener('keydown', event => {
+  if (event.key === 'Escape') showControls();
+});
 startButton.addEventListener('click', () => startCamera(cameraChoice.value));
 cameraChoice.addEventListener('change', () => {
   if (stream) startCamera(cameraChoice.value);

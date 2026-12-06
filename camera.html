@@ -2,19 +2,22 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#211e1a">
   <title>Live Camera Painting · Nowhere’s End</title>
   <style>
     :root { color-scheme: dark; background: #211e1a; color: #f4e8cf; }
-    body {
-      margin: 0; min-height: 100vh; min-height: 100dvh;
-      display: grid; grid-template-rows: auto 1fr auto;
-      font-family: Georgia, serif;
-    }
+    body { margin: 0; overflow: hidden; font-family: Georgia, serif; }
     header {
+      position: fixed; z-index: 1; inset: 0 0 auto;
       display: flex; align-items: center; justify-content: space-between;
-      gap: .65rem 1rem; flex-wrap: wrap; padding: .7rem 1rem;
+      gap: .65rem 1rem; flex-wrap: wrap;
+      padding: calc(.7rem + env(safe-area-inset-top)) 1rem .85rem;
+      background: linear-gradient(#211e1af2, #211e1aa8 78%, transparent);
+    }
+    .controls-hidden header:not(:focus-within) {
+      opacity: 0;
+      pointer-events: none;
     }
     h1 { margin: 0; font-weight: normal; font-size: clamp(1.12rem, 4vw, 1.55rem); }
     nav { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
@@ -28,25 +31,33 @@
     .camera-choice { display: flex; align-items: center; gap: .4rem; }
     select { max-width: min(15rem, 64vw); }
     :focus-visible { outline: 2px solid #f2d68f; outline-offset: 3px; }
-    main { min-height: 0; display: grid; place-items: center; container-type: size; }
+    main {
+      position: fixed; inset: 0; display: grid; place-items: center;
+    }
     .surface {
-      position: relative; width: min(100vw, 48dvh); width: min(100cqw, 56.25cqh);
-      aspect-ratio: 9 / 16; background: #c4ad83;
-      box-shadow: 0 0 2.5rem #0007;
+      position: relative; height: 100%; width: min(100vw, 56.25vh);
+      width: min(100vw, 56.25dvh); background: #c4ad83;
+    }
+    @media (max-aspect-ratio: 9/16) {
+      .surface { width: 100%; }
     }
     .surface::after {
       content: ""; position: absolute; inset: 0; pointer-events: none;
       background: repeating-linear-gradient(0deg, #352a2115 0 1px, transparent 1px 4px),
                   repeating-linear-gradient(90deg, #f0deb113 0 1px, transparent 1px 4px);
     }
-    canvas { display: block; width: 100%; height: 100%; }
+    canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
     #source { position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
     #status {
-      min-height: 1.25em; margin: 0; padding: .55rem 1rem .7rem;
+      position: fixed; z-index: 1; inset: auto 0 0;
+      min-height: 1.25em; margin: 0; padding: .6rem 1rem calc(.7rem + env(safe-area-inset-bottom));
+      background: linear-gradient(transparent, #211e1acc 50%);
       text-align: center; color: #dfd2b6; font: .8rem system-ui, sans-serif;
+      pointer-events: none;
     }
+    .controls-hidden #status { opacity: 0; }
   </style>
-  <script type="module" src="camera.js?v=3"></script>
+  <script type="module" src="camera.js?v=4"></script>
 </head>
 <body>
   <header>
