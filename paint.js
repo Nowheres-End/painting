@@ -44,9 +44,13 @@
 
     const bounds = painted.getBBox();
     const margin = Math.max(1, Number(pigment.getAttribute('stroke-width')) / 2);
+    const color = ink.slice(1).match(/../g).map(channel => parseInt(channel, 16));
+    const value = color[0] * .2126 + color[1] * .7152 + color[2] * .0722;
     return {
       layer: painted.parentElement,
-      color: ink.slice(1).match(/../g).map(channel => parseInt(channel, 16)),
+      stage: painted.dataset.paintStage,
+      color,
+      tone: Math.floor(value / 48),
       left: bounds.x - margin,
       right: bounds.x + bounds.width + margin,
       top: bounds.y - margin,
@@ -64,7 +68,7 @@
 
   function batchByColor(queue) {
     const result = [];
-    const runLimit = 32;
+    const runLimit = 64;
     for (let offset = 0; offset < queue.length;) {
       const first = queue[offset];
       if (!first.paint) {
@@ -74,19 +78,24 @@
       }
       let end = offset + 1;
       while (end < queue.length && end - offset < runLimit &&
-             queue[end].paint?.layer === first.paint.layer) end++;
+             queue[end].paint?.layer === first.paint.layer &&
+             queue[end].paint.stage === first.paint.stage) end++;
 
       const run = queue.slice(offset, end);
       let color = run[0].paint.color;
       while (run.length) {
         let next = 0;
         let distance = colorDistance(color, run[0].paint.color);
-        for (let i = 1; i < run.length && distance > 0; i++) {
+        let priority = distance <= 24 ** 2 ? 0 : run[0].paint.tone + 1;
+        for (let i = 1; i < run.length; i++) {
           const candidate = run[i].paint;
           const score = colorDistance(color, candidate.color);
-          if (score < distance && score <= 40 ** 2 &&
+          // Keep using the current mixture before loading a new value.
+          const rank = score <= 24 ** 2 ? 0 : candidate.tone + 1;
+          if ((rank < priority || (rank === priority && score < distance)) &&
               !run.slice(0, i).some(earlier => overlap(earlier.paint, candidate))) {
             next = i;
+            priority = rank;
             distance = score;
           }
         }

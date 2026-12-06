@@ -155,18 +155,22 @@ def render(study, destination):
     painting=node('g',clip_path='url(#portrait-edge)')
     painting.append(node('rect',width=WIDTH,height=HEIGHT,fill='#c4ad83'))
     elapsed=0
+    layers=(312,822,1592,2422,2952,3500)
+    stage=0
     for index,(d,pigment,width,opacity) in enumerate(study.paths):
+        if index==layers[stage]:
+            stage+=1
         duration=530 if index<312 else 362+(index*137)%108
         color='#'+''.join(f'{value:02x}' for value in pigment)
         path=node('path',d=d,stroke=color,stroke_width=f'{width:.2f}',opacity=f'{opacity:.2f}',
-                  pathLength=1,data_start=elapsed,data_duration=duration,**{'class':'mark'})
+                  pathLength=1,data_start=elapsed,data_duration=duration,data_paint_stage=stage,**{'class':'mark'})
         if index<312:
             path.set('data-paint-order','fixed')
         painting.append(path)
         elapsed+=duration
     painting.append(node('rect',width=WIDTH,height=HEIGHT,fill='url(#portrait-linen)',pointer_events='none'))
     root.append(painting)
-    root.append(node('script',href='paint.js?v=13'))
+    root.append(node('script',href='paint.js?v=14'))
     ET.indent(root)
     destination.write_text(ET.tostring(root,encoding='unicode')+'\n')
 
