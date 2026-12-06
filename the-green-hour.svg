@@ -5410,7 +5410,7 @@
 
 
 <g mask="url(#detail-paint-4)" clip-path="url(#label)">
-<image id="bottle-label" href="labels/chloris-verte.png" x="144" y="468" width="102" height="157" aria-label="Chloris Verte bottle label" data-source="https://www.ttbonline.gov/colasonline/viewColaDetails.do?action=publicFormDisplay&amp;ttbid=26279001000398"/>
+<g id="bottle-label" fill="#293a32" text-anchor="middle" font-family="Georgia, serif"><text x="195" y="530" font-size="15">NOWHERE’S END</text><text x="195" y="554" font-size="17">CHLORIS VERTE</text><text x="195" y="579" font-size="11" letter-spacing="2">ABSINTHE</text></g>
 </g>
 <path class="detail-stroke" d="M148 512 C154 510 162 509 169 509" stroke="#86724a" stroke-width="1.60" opacity="0.78" pathLength="1" data-start="944007" data-duration="1450"/>
 <path class="detail-stroke" d="M222 572 C229 572 238 571 244 568" stroke="#86724a" stroke-width="1.60" opacity="0.78" pathLength="1" data-start="945457" data-duration="1450"/>

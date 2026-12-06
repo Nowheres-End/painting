@@ -3,6 +3,7 @@ from copy import deepcopy
 from math import cos, pi, sin
 from pathlib import Path
 from random import Random
+import re
 from xml.etree import ElementTree as ET
 
 SVG = 'http://www.w3.org/2000/svg'
@@ -287,6 +288,79 @@ def fit_marks(brush, durations, start, limit, region, colors):
     return brush.paths
 
 
+COLA_IDS = {
+    'chloris-verte': '26279001000398',
+    'boheme-bleue': '26279001000409',
+    'crimson': '26279001000412',
+    'detour': '26279001000401',
+}
+
+
+def label_path_mask(defs, path, index, start, duration):
+    coordinates = [float(value) for value in re.findall(r'-?\d+(?:\.\d+)?',path.get('d'))]
+    tx,ty = [float(value) for value in re.findall(r'-?\d+(?:\.\d+)?',path.get('transform','translate(0,0)'))]
+    xs,ys = coordinates[::2],coordinates[1::2]
+    x0,x1 = min(xs)+tx,max(xs)+tx
+    y0,y1 = min(ys)+ty,max(ys)+ty
+    width,height = x1-x0,y1-y0
+    cx,cy = (x0+x1)/2,(y0+y1)/2
+    if width >= height:
+        route=f'M{x0-5:.2f} {cy:.2f}H{x1+5:.2f}'
+        size=height+2
+    else:
+        route=f'M{cx:.2f} {y0-5:.2f}V{y1+5:.2f}'
+        size=width+2
+    mask_id=f'label-pigment-{index}'
+    mask=element('mask',id=mask_id,maskUnits='userSpaceOnUse',x=f'{x0-3:.2f}',y=f'{y0-3:.2f}',
+                 width=f'{width+6:.2f}',height=f'{height+6:.2f}',style='mask-type:alpha')
+    mask.append(element('path',d=route,stroke_width=f'{size:.2f}',pathLength=1,
+                        data_start=start,data_duration=duration,**{'class':'bristle'}))
+    defs.append(mask)
+    return mask_id
+
+
+def paint_label(bottle, defs, slug, label):
+    trace = ET.parse(HERE/'labels'/'vector'/f'{slug}.svg').getroot()
+    old = next(e for e in bottle if e.get('mask')=='url(#detail-paint-4)')
+    old_mask = next(e for e in defs if e.get('id')=='detail-paint-4')
+    paper = next(e for e in bottle if e.get('clip-path')=='url(#label)' and e is not old)
+    paper_strokes = list(paper)
+    end_of_paper = int(paper_strokes[-1].get('data-start'))
+    last_pass = old_mask[0]
+    closing_start = int(last_pass.get('data-start'))
+    # Transfer paint time from redundant cream-paper marks to the colored artwork.
+    reassigned = len(trace)-1
+    assert 0 < reassigned < len(paper_strokes)
+    remove = set(paper_strokes[:reassigned])
+    retained = paper_strokes[reassigned:]
+    extra = [e for e in bottle if e.get('data-start') and
+             end_of_paper < int(e.get('data-start')) < closing_start]
+    cursor=int(paper_strokes[0].get('data-start'))
+    for e in retained + extra:
+        e.set('data-start',str(cursor))
+        cursor+=int(e.get('data-duration'))
+    paper[:] = retained
+    label_area=element('g',clip_path='url(#label)',aria_label=f'{label} bottle label',
+                       data_source=f'https://www.ttbonline.gov/colasonline/viewColaDetails.do?action=publicFormDisplay&ttbid={COLA_IDS[slug]}')
+    width,height=float(trace.get('width')),float(trace.get('height'))
+    scale=min(102/width,157/height)
+    art=element('g',id='bottle-label',transform=f'translate({195-width*scale/2:.4f} 468) scale({scale:.6f})')
+    label_area.append(art)
+    durations=[int(e.get('data-duration')) for e in paper_strokes if e in remove]
+    durations.append(int(last_pass.get('data-duration')))
+    # Let the broad initial color pass take the time of the previous label sweep.
+    durations=durations[-1:]+durations[:-1]
+    for index,(patch,duration) in enumerate(zip(trace,durations)):
+        mask=label_path_mask(defs,patch,index,cursor,duration)
+        brush=element('g',mask=f'url(#{mask})')
+        brush.append(patch)
+        art.append(brush)
+        cursor+=duration
+    assert cursor==closing_start+int(last_pass.get('data-duration'))
+    defs.remove(old_mask)
+    bottle[list(bottle).index(old)]=label_area
+
+
 def scene(source, slug, config):
     title,label,background,seed,bottle_transform,glass_transform,bottle_color,glass_color,description=config
     root=deepcopy(source)
@@ -339,17 +413,7 @@ def scene(source, slug, config):
     art[:]=[children[0],backdrop,bottle,glass,garnish,children[-1]]
     named(root,'title').text=title
     named(root,'desc').text=f'A Van Gogh–inspired painting for Nowhere’s End {label}, with {description}.'
-    image=named(root,'bottle-label')
-    image.set('href',f'labels/{slug}.png')
-    image.set('aria-label',f'{label} bottle label')
-    cola_ids = {
-        'chloris-verte': '26279001000398',
-        'boheme-bleue': '26279001000409',
-        'crimson': '26279001000412',
-        'detour': '26279001000401',
-    }
-    image.set('data-source', 'https://www.ttbonline.gov/colasonline/viewColaDetails.do'
-              f'?action=publicFormDisplay&ttbid={cola_ids[slug]}')
+    paint_label(bottle,defs,slug,label)
     assert len([e for e in root.iter() if e.get('data-start') is not None])==3500
     result=ET.tostring(root,encoding='unicode').replace(' />','/>')
     (HERE/f'{slug}.svg').write_text(result+'\n')
