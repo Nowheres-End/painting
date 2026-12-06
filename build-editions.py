@@ -322,8 +322,11 @@ def scene(source, slug, config):
     bristle_masks(defs,paths)
     backdrop.extend(paths)
     bottle=element('g',transform=bottle_transform,aria_label=f'{label} bottle')
-    bottle.extend(children[bottle_start:glass_start])
-    tint(bottle,bottle_color,.40)
+    bottle_layers = children[bottle_start:glass_start]
+    bottle.extend(bottle_layers)
+    cork = next(i for i,e in enumerate(bottle_layers) if e.get('mask')=='url(#detail-paint-2)')
+    for layer in bottle_layers[cork:]:
+        tint(layer,bottle_color,.40)
     glass=element('g',transform=glass_transform,aria_label='Absinthe glass and spoon')
     glass.extend(children[glass_start:herbs_start])
     tint(glass,glass_color,.38)
@@ -337,8 +340,16 @@ def scene(source, slug, config):
     named(root,'title').text=title
     named(root,'desc').text=f'A Van Gogh–inspired painting for Nowhere’s End {label}, with {description}.'
     image=named(root,'bottle-label')
-    image.set('href',f'labels/{slug}.webp')
+    image.set('href',f'labels/{slug}.png')
     image.set('aria-label',f'{label} bottle label')
+    cola_ids = {
+        'chloris-verte': '26279001000398',
+        'boheme-bleue': '26279001000409',
+        'crimson': '26279001000412',
+        'detour': '26279001000401',
+    }
+    image.set('data-source', 'https://www.ttbonline.gov/colasonline/viewColaDetails.do'
+              f'?action=publicFormDisplay&ttbid={cola_ids[slug]}')
     assert len([e for e in root.iter() if e.get('data-start') is not None])==3500
     result=ET.tostring(root,encoding='unicode').replace(' />','/>')
     (HERE/f'{slug}.svg').write_text(result+'\n')
