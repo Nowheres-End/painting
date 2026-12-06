@@ -15,9 +15,9 @@ const width = canvas.width;
 const height = canvas.height;
 const frameInterval = 120;
 const linen = '#c4ad83';
-const maxBrushDiameter = width * 2.5 / 36 * .94;
+const maxBrushDiameter = width * 1.8 / 36 * .94;
 const tiers = [
-  { columns: 11, rows: 23, length: 66, diameter: 38, weight: 1.2 },
+  { columns: 11, rows: 31, length: 61, diameter: 26, weight: 1.2 },
   { columns: 17, rows: 30, length: 45, diameter: 32, weight: 1 },
   { columns: 31, rows: 55, length: 25, diameter: 13, weight: .82 },
 ];

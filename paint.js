@@ -27,7 +27,7 @@
   const initialTime = Number.isFinite(savedTime) ? Math.min(playbackDuration, Math.max(0, savedTime)) : 0;
   const reloadWeight = 850;
   const reloadFraction = .28;
-  const maxBrushWidthCm = 2.5;
+  const maxBrushWidthCm = 1.8;
   const centimetersPerUnit = 73.7 / svg.viewBox.baseVal.width;
   const toCanvas = svg.getCTM().inverse();
   const maskTargets = new Map(Array.from(svg.querySelectorAll('[mask]'), target => [
@@ -115,14 +115,14 @@
     return (Math.hypot(a + d, b - c) + Math.hypot(a - d, b + c)) / 2;
   }
 
-  function makePart({tip, length, width, across, cmScale}, count, index, seed, trimScale) {
+  function makePart({tip, length, width, across, cmScale, lift = 0}, count, index, seed, trimScale) {
     const step = length / count;
     const phase = seed * .014 + index * 2.399 + across * .27;
     const boundary = i => i === 0 || i === count ? i * step :
       (i + .065 * Math.sin(i * 2.11 + seed * .009)) * step;
     const trim = Math.min(step * trimScale, width + 1.7);
-    const start = boundary(index) + trim * (.36 + .12 * Math.sin(phase));
-    const end = boundary(index + 1) - trim * (.64 + .22 * Math.cos(phase));
+    const start = boundary(index) + trim * (.36 + .12 * Math.sin(phase)) + lift * .22;
+    const end = boundary(index + 1) - trim * (.64 + .22 * Math.cos(phase)) - lift;
     const samples = Math.max(3, Math.ceil((end - start) / 4));
     const points = [];
     let previous;
@@ -166,7 +166,7 @@
     part.removeAttribute('data-duration');
     part.setAttribute('d', points.join(''));
     part.setAttribute('stroke-width', width.toFixed(3));
-    part.style.strokeLinecap = trimScale < .12 && width > 4 ? 'square' : 'butt';
+    part.style.strokeLinecap = trimScale < .12 ? 'square' : 'butt';
     return part;
   }
 
@@ -194,13 +194,25 @@
     return groups;
   }
 
+  function bristleTips(tip, trimScale) {
+    if (trimScale < .12 || tip.width < 7 || tip.length < 9) return [tip];
+    // A longer middle strand and uneven shoulders soften the lift of a flat brush.
+    const lift = Math.min(tip.length * .035, 2.3);
+    return [
+      { ...tip, width: tip.width * .27, across: tip.across - tip.width * .365, lift: lift * .81 },
+      { ...tip, width: tip.width * .46, lift: 0 },
+      { ...tip, width: tip.width * .27, across: tip.across + tip.width * .365, lift },
+    ];
+  }
+
   function separatePaintLoads(stroke, lanes, lengthLoads, trimScale) {
     const parts = [];
     for (let index = 0; index < lengthLoads; index++) {
       for (const lane of lanes) {
         const element = document.createElementNS(svg.namespaceURI, 'g');
         element.setAttribute('data-load', '');
-        const tips = lane.map(tip => makePart(tip, lengthLoads, index, stroke.order, trimScale));
+        const tips = lane.flatMap(tip => bristleTips(tip, trimScale))
+          .map(tip => makePart(tip, lengthLoads, index, stroke.order, trimScale));
         element.append(...tips);
         parts.push({element, tips});
       }
