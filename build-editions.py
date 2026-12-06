@@ -96,7 +96,7 @@ def fennel(b, x, y, tip_x, tip_y, spread):
 def hibiscus(b, x, y, size):
     for petal in range(5):
         a=petal*2*pi/5-.9
-        for j in range(5):
+        for j in (0,2,4):
             phase=a+(j-2)*.12
             dx,dy=size*cos(phase),size*sin(phase)
             color=['#96344a','#b24454','#ca5062','#e56b70','#ea8981'][j]
@@ -104,8 +104,33 @@ def hibiscus(b, x, y, size):
     b.line(f'M{x} {y}q{size*.23:.1f} {-size*.58:.1f} {size*.71:.1f} {-size*.73:.1f}', '#edaa79',3.2)
 
 
+def underpaint(brush, palette):
+    # Each mark is its own short, loaded stroke. Offset adjacent rows and overlap
+    # the broad tips so the linen disappears in patches instead of long bands.
+    random=brush.random
+    patches=[]
+    for row in range(12):
+        for column in range(12):
+            x=column*(540/11)+(row%2-.5)*8+random.uniform(-2,2)
+            y=3+row*62+random.uniform(-5,5)
+            run=random.uniform(38,41)
+            rise=random.uniform(-5,5)
+            left,right=x-run/2,x+run/2
+            if (row+column)%2:
+                left,right=right,left
+            index=min(len(palette)-1,round(row*(len(palette)-1)/11))
+            if random.random()<.16:
+                index=max(0,min(len(palette)-1,index+random.choice((-1,1))))
+            d=f'M{left:.2f} {y-rise/2:.2f}Q{x:.2f} {y+random.uniform(-2,2):.2f} {right:.2f} {y+rise/2:.2f}'
+            patches.append((row+random.uniform(0,2.4),d,palette[index],random.uniform(78,86)))
+    for _,d,color,width in sorted(patches):
+        brush.line(d,color,width)
+    brush.underpaint_count = len(patches)
+
+
+
 def glade(b):
-    b.bands(25,-16,975,['#172e35','#1b393c','#224444','#254f48','#315a4b'],58,21,(-80,626))
+    underpaint(b,['#172e35','#1b393c','#224444','#254f48','#315a4b'])
     for i in range(22):
         x=-28+i*27
         top=8+92*sin(i*.82)
@@ -124,7 +149,7 @@ def glade(b):
 
 
 def harbor(b):
-    b.bands(24,-10,970,['#202e56','#233b66','#263962','#2f4d75'],55,23,(-80,620))
+    underpaint(b,['#202e56','#233b66','#263962','#2f4d75'])
     b.bands(36,17,606,['#3d608c','#5376a0','#647fa8','#405a85','#2f517e'],3.5,28,(-28,567))
     for radius in range(48,90,4):
         b.ring(142,191,radius,radius*.90,'#788db2',2.2,.2,5.9)
@@ -147,15 +172,15 @@ def harbor(b):
 
 
 def garden(b):
-    b.bands(25,-12,970,['#30263d','#3d293e','#492c43','#533243'],57,22,(-80,620))
-    b.bands(35,12,639,['#694458','#74464f','#643b50','#8a4f57','#51334d'],4.8,26,(-40,595))
+    underpaint(b,['#30263d','#3d293e','#492c43','#533243'])
+    b.bands(19,12,639,['#694458','#74464f','#643b50','#8a4f57','#51334d'],4.8,26,(-40,595))
     for x,y,tx,ty,reach in [(22,700,38,405,34),(502,695,479,260,40),(436,696,446,321,28),
                             (362,698,384,442,27),(104,697,74,399,32)]:
         sprig(b,x,y,tx,ty,7,['#58684f','#768065','#627458','#879172'],reach)
     for x,y,size in [(47,164,38),(115,266,29),(183,121,27),(393,170,36),(472,259,45),(518,357,30)]:
         b.line(f'M{x-20} 679Q{x+73} {y+183} {x} {y}', '#6b795f',3.1)
         hibiscus(b,x,y,size)
-    for i in range(27):
+    for i in range(17):
         x=290+i*7
         y=402+i*3.8+43*sin(i*.61)
         b.line(f'M{x:.1f} {y:.1f}q4 -6 9 -1','#aa4c55' if i%2 else '#cf6763',4.6)
@@ -164,8 +189,8 @@ def garden(b):
 
 
 def desert(b):
-    b.bands(24,-20,974,['#53374e','#75435a','#a05c62','#bc7068','#cf886c','#e0a574',
-                           '#e5ac75','#d48a66','#b97058','#955a53','#80514e'],60,13,(-70,610))
+    underpaint(b,['#53374e','#75435a','#a05c62','#bc7068','#cf886c','#e0a574',
+                  '#e5ac75','#d48a66','#b97058','#955a53','#80514e'])
     for i in range(17):
         y=161+i*5.3
         w=max(5,(max(0,49**2-(y-205)**2))**.5)
@@ -210,10 +235,11 @@ def bristle_masks(defs, paths):
         bundle = element('g', data_start=line.attrib.pop('data-start'),
                          data_duration=line.attrib.pop('data-duration'))
         stride = width / 7
+        bristle_width = stride * (1.68 if width >= 78 else 1.2)
         for bristle in range(7):
             dy = (bristle - 3) * stride
             lag = .004 + abs(bristle - 3) * .003 + (bristle * 7 % 11) * .0018
-            bundle.append(element('path', d=line.get('d'), stroke_width=f'{stride*1.2:.2f}',
+            bundle.append(element('path', d=line.get('d'), stroke_width=f'{bristle_width:.2f}',
                                   pathLength=1, transform=f'translate(0 {dy:.2f})',
                                   style=f'--lag:{lag:.4f}', **{'class': 'bristle'}))
         mask.append(bundle)
@@ -273,6 +299,19 @@ def tint(group, target, strength):
             factor=strength*(.73 if value>166 else 1)
             mixed=[round(v*(1-factor)+t*factor) for v,t in zip(original,goal)]
             e.set(name,'#'+''.join(f'{v:02x}' for v in mixed))
+
+
+def scale_times(durations, duration):
+    cumulative=0
+    previous=0
+    total=sum(durations)
+    scaled=[]
+    for original in durations:
+        cumulative+=original
+        boundary=round(duration*cumulative/total)
+        scaled.append(boundary-previous)
+        previous=boundary
+    return scaled
 
 
 def fit_marks(brush, durations, start, limit, region, colors):
@@ -395,6 +434,10 @@ def scene(source, slug, config):
     }
     centers, shadow, highlights = floor_finishes[slug]
     durations = [d for t,d in schedule if t<first_detail]
+    patch_time=round(first_detail*.73)
+    patch_count=brush.underpaint_count
+    durations=(scale_times(durations[:patch_count],patch_time) +
+               scale_times(durations[patch_count:],first_detail-patch_time))
     brush.flecks(len(durations)-len(brush.paths)-12,(0,693,498,956),highlights,(1,3),(6,23))
     contact_shadows(brush,centers,shadow)
     paths = fit_marks(brush,durations,0,first_detail,(0,0,0,0),highlights)
