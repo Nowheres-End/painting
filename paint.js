@@ -1,17 +1,5 @@
 (() => {
   const svg = document.documentElement;
-  const labels = {
-    'chloris-verte': 'Chloris Verte',
-    'boheme-bleue': 'Bohème Bleue',
-    crimson: 'Crimson',
-    detour: 'Detour',
-  };
-  const requested = new URLSearchParams(location.search).get('variety');
-  const variety = Object.hasOwn(labels, requested) ? requested : 'chloris-verte';
-  const label = document.getElementById('bottle-label');
-  label.setAttribute('href', `labels/${variety}.webp`);
-  label.setAttribute('aria-label', `${labels[variety]} bottle label`);
-  document.getElementById('title').textContent = `The Green Hour · ${labels[variety]}`;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || location.hash === '#still') return;
 
   const strokes = Array.from(svg.querySelectorAll('[data-start]'), element => {

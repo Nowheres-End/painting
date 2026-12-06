@@ -22,15 +22,22 @@
   <main>
     <iframe id="painting" title="The Green Hour, a Van Gogh–inspired still life of a Nowheres End absinthe bottle, a clouded glass, and wormwood" tabindex="-1"></iframe>
     <noscript>
-      <iframe src="the-green-hour.svg?v=16#still" title="The Green Hour with the Chloris Verte bottle label" tabindex="-1"></iframe>
+      <iframe src="the-green-hour.svg?v=17#still" title="The Green Hour with the Chloris Verte bottle label" tabindex="-1"></iframe>
     </noscript>
   </main>
   <script>
-    const painting = document.getElementById('painting');
-    const source = new URL('the-green-hour.svg?v=16', document.baseURI);
+    const editions = {
+      'chloris-verte': ['the-green-hour.svg', 'The Green Hour · Chloris Verte'],
+      'boheme-bleue': ['boheme-bleue.svg', 'The Blue Harbor · Bohème Bleue'],
+      crimson: ['crimson.svg', 'The Crimson Garden · Crimson'],
+      detour: ['detour.svg', 'The Long Road · Detour'],
+    };
     const variety = new URLSearchParams(location.search).get('variety');
-    if (variety) source.searchParams.set('variety', variety);
-    painting.src = source;
+    const [file, title] = Object.hasOwn(editions, variety) ? editions[variety] : editions['chloris-verte'];
+    const painting = document.getElementById('painting');
+    document.title = title;
+    painting.title = title;
+    painting.src = file + '?v=17';
   </script>
 </body>
 </html>
