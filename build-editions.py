@@ -94,14 +94,32 @@ def fennel(b, x, y, tip_x, tip_y, spread):
 
 
 def hibiscus(b, x, y, size):
+    # Build each petal from a shadow stroke, a broad middle, and a lit curl.
     for petal in range(5):
-        a=petal*2*pi/5-.9
-        for j in (0,2,4):
-            phase=a+(j-2)*.12
-            dx,dy=size*cos(phase),size*sin(phase)
-            color=['#96344a','#b24454','#ca5062','#e56b70','#ea8981'][j]
-            b.line(f'M{x} {y}q{dx*.56-dy*.26:.1f} {dy*.56+dx*.26:.1f} {dx:.1f} {dy:.1f}',color,size*.19)
-    b.line(f'M{x} {y}q{size*.23:.1f} {-size*.58:.1f} {size*.71:.1f} {-size*.73:.1f}', '#edaa79',3.2)
+        angle=petal*2*pi/5-.93
+        dx,dy=size*cos(angle),size*sin(angle)
+        for shift,color,width,reach in [(-.31,'#7e2e43',.39,.87),
+                                        (.03,'#cb4159',.42,1),
+                                        (.31,'#f27c72',.17,.89)]:
+            bend_x=dx*.48-dy*shift
+            bend_y=dy*.49+dx*shift
+            tip_x=(dx-dy*shift*.7)*reach
+            tip_y=(dy+dx*shift*.7)*reach
+            b.line(f'M{x} {y}Q{x+bend_x:.1f} {y+bend_y:.1f} {x+tip_x:.1f} {y+tip_y:.1f}',
+                   color,size*width)
+    b.line(f'M{x} {y}q{size*.23:.1f} {-size*.58:.1f} {size*.71:.1f} {-size*.73:.1f}', '#f5b375',3.2)
+
+
+def grain(b, count, near, palette, low=670, high=959):
+    # An oblique skim of color on the sill, denser close to the viewer.
+    for i in range(count):
+        t=i/max(1,count-1)
+        y=low+(high-low)*t
+        x=near+((i*79)%479)-248
+        reach=29+(i*41)%130
+        bend=3+t*11
+        b.line(f'M{x} {y:.1f}q{reach*.54:.1f} {-bend:.1f} {reach} {-bend*1.5:.1f}',
+               palette[i%len(palette)],2.1+i%4*.85,.65+t*.17)
 
 
 def underpaint(brush, palette):
@@ -148,17 +166,23 @@ def glade(b):
         b.line(f'M{x+bend:.1f} 338Q{x+side*36} 215 {x+side*93} {147+i%3*37}',
                '#36564b',width*.23,.62)
     b.line('M385 133Q420 89 475 62','#35594c',7,.54)
-    # Flecks follow local arching foliage, with quieter marks in the distance.
-    for i in range(24):
-        x=36+(i*79)%469
-        y=161+(i*47)%453
-        dx=19+i%5*5
-        dy=(-1 if x<270 else 1)*(8+i%4*4)
-        b.line(f'M{x} {y}q{dx*.48:.1f} {dy*.18:.1f} {dx} {dy}',
-               ['#517a5d','#3c6553','#648063','#406953'][i%4],2.4+i%3*.6,.65)
+    # Place warm light through the canopy, with branching marks pointing inward.
+    canopy=[(30,116,105,194),(152,220,193,267),(318,197,280,242),(499,109,440,161),
+            (75,508,138,462),(493,525,430,476)]
+    for pocket,(x,y,tx,ty) in enumerate(canopy):
+        for j in range(4):
+            sx,sy=x+(j-1)*12,y+j*13
+            ex,ey=tx+j*8,ty+j*7
+            b.line(f'M{sx} {sy}Q{(sx+ex)/2+13:.1f} {sy-13} {ex} {ey}',
+                   ['#2e594b','#477458','#698356','#968c55'][(pocket+j)%4],
+                   3+j*1.1,.66)
     for x,y,tx,ty,reach in [(38,683,78,310,39),(115,670,77,455,33),(442,699,405,373,51),
                             (516,694,478,337,46),(373,704,391,449,34),(17,714,21,461,34)]:
         sprig(b,x,y,tx,ty,8,['#56755b','#709670','#85a56b','#547d63'],reach)
+    for x,y,side in [(61,214,1),(104,200,-1),(147,164,1),(361,197,-1),
+                     (437,168,-1),(478,143,1),(90,473,1),(464,460,-1)]:
+        b.line(f'M{x} {y}q{side*15} 4 {side*29} 21','#476e52',5.4,.67)
+        b.line(f'M{x+side*3} {y+2}q{side*13} 5 {side*24} 17','#a09652',2.1,.60)
     lights=[(63,276),(102,374),(139,245),(226,319),(270,466),(308,218),
             (338,373),(394,302),(431,475),(468,221),(501,530)]
     for i,(x,y) in enumerate(lights):
@@ -167,44 +191,72 @@ def glade(b):
         b.line(f'M{x-3} {y}q3 -2 7 -1','#c6bc70',4.1,intensity*.72)
         b.line(f'M{x} {y}l{1.5+i%3} -1','#f3db87',1.7+i%3*.5,intensity)
     b.bands(13,642,977,['#50674c','#576848','#5d6a4b','#62704d'],36,7,(-56,604))
-    for i in range(21):
-        y=679+i*13
-        x=-28+(i*83)%346
-        reach=75+(i*31)%137
-        b.line(f'M{x} {y}q{reach*.51:.1f} {7+i%4*4} {reach} {i%5*4-16}',
-               ['#78805a','#8a885e','#536b52','#a39962'][i%4],2.7+i%3*.6,.74)
+    grain(b,21,223,['#818253','#a39661','#58745a','#797649'])
 
 
 def harbor(b):
     underpaint(b,['#202e56','#233b66','#263962','#2f4d75'])
-    b.bands(36,17,606,['#3d608c','#5376a0','#647fa8','#405a85','#2f517e'],3.5,28,(-28,567))
-    for radius in range(48,90,4):
-        b.ring(142,191,radius,radius*.90,'#788db2',2.2,.2,5.9)
+    for i in range(25):
+        x=4+(i*117)%490
+        y=22+(i*53)%385
+        reach=46+(i*27)%103
+        drift=-26+18*sin(i*.52)
+        b.line(f'M{x} {y}q{reach*.45:.1f} {drift:.1f} {reach} {drift*.42:.1f}',
+               ['#315881','#3a6191','#4a75a3','#667fa4','#43638b'][i%5],3.5+i%4,.83)
+    for i in range(22):
+        angle=(i%11)*2*pi/11
+        radius=51+(i//11)*19
+        b.ring(142+3*(i%3),191-i%4,radius,radius*.90,
+               ['#647eab','#8199bd','#9fa6bc','#ad9d8c'][i%4],2.1+i%3*.6,
+               angle,angle+.48+(i%3)*.15)
     for i in range(14):
-        y=159+i*4.7
-        x=142-(max(0,38**2-(y-191)**2))**.5
-        b.line(f'M{x:.1f} {y:.1f}q15 -5 32 -5',['#f1d89a','#e5c080','#eecb8b'][i%3],6)
-    b.bands(22,464,680,['#385f85','#466f97','#375b88','#587e9b'],16,6,(-45,585))
+        y=155+i*5.2
+        dy=y-191
+        left=141-(max(0,38**2-dy**2))**.5
+        right=157-(max(0,34**2-(y-182)**2))**.5
+        if i>10: right=max(right,left+7)
+        b.line(f'M{left:.1f} {y:.1f}Q{(left+right)/2:.1f} {y-2:.1f} {right:.1f} {y-1:.1f}',
+               ['#ffe6a3','#efc675','#f4d297'][i%3],6)
+    b.bands(6,466,677,['#385f85','#41698d','#375b88','#416488'],40,4,(-42,585))
+    for i in range(16):
+        y=501+i*11
+        left=-20+(i*131)%440
+        reach=49+(i*37)%114
+        b.line(f'M{left} {y}q{reach*.43:.1f} {-6-i%4*2} {reach} {-4+i%5}',
+               ['#6785a4','#537ba3','#8495a4','#274b73'][i%4],3.4+i%3*1.2,.77)
     for i in range(10):
         x=20+i*47
         y=481+13*sin(i*.92)
         b.line(f'M{x-17} {y+8:.1f}q14 8 34 -2','#243451',6.4)
         b.line(f'M{x} {y+7:.1f}v{-17-i%4*4}', '#d3bb89', 1.7)
-    b.flecks(36,(8,493,501,650),['#7ca0bb','#a1adb7','#cbb88c','#5d83a9'],(1.3,4.5),(10,34))
+    # The moon's reflection widens toward the sill, between cool wave troughs.
+    for i in range(36):
+        y=492+i*4.4
+        center=142+13*sin(i*.83)+i*1.87
+        reach=5+i*.87
+        x=center-reach/2
+        palette=['#bd895f','#e8b477','#f1c783','#8096a8'] if i%3 else ['#6d8faa','#708ca7','#a1a3a4']
+        b.line(f'M{x:.1f} {y:.1f}q{reach*.47:.1f} {-2.1-i%3:.1f} {reach:.1f} -1',
+               palette[i%len(palette)],1.7+i%4*.8,.80)
     for x,y,tx,ty,radius in [(17,679,58,391,32),(70,671,103,454,25),
                               (496,678,464,439,34),(536,676,517,365,40)]:
         fennel(b,x,y,tx,ty,radius)
     b.bands(12,659,972,['#38546a','#3d5e75','#405c70','#456075'],37,4,(-60,610))
-    b.bands(22,666,951,['#6c8792','#526f85','#58728c','#314c69'],3.7,7,(-29,580))
+    grain(b,22,245,['#66879d','#838c91','#426580','#a08670'])
 
 
 def garden(b):
     underpaint(b,['#30263d','#3d293e','#492c43','#533243'])
-    b.bands(19,12,639,['#694458','#74464f','#643b50','#8a4f57','#51334d'],4.8,26,(-40,595))
+    for i in range(19):
+        x=25+(i*79)%463
+        y=30+(i*59)%590
+        reach=32+(i*31)%106
+        b.line(f'M{x} {y}q{reach*.42:.1f} {-19-i%4*5} {reach} {-12-i%3*6}',
+               ['#60444e','#78575a','#793d52','#a45d64','#4a5a49'][i%5],3.9+i%4,.69)
     for x,y,tx,ty,reach in [(22,700,38,405,34),(502,695,479,260,40),(436,696,446,321,28),
                             (362,698,384,442,27),(104,697,74,399,32)]:
-        sprig(b,x,y,tx,ty,7,['#58684f','#768065','#627458','#879172'],reach)
-    for x,y,size in [(47,164,38),(115,266,29),(183,121,27),(393,170,36),(472,259,45),(518,357,30)]:
+        sprig(b,x,y,tx,ty,7,['#456854','#78a073','#557b61','#9c9866'],reach)
+    for x,y,size in [(47,164,38),(115,266,29),(183,121,27),(382,174,41),(467,268,51),(518,357,30)]:
         b.line(f'M{x-20} 679Q{x+73} {y+183} {x} {y}', '#6b795f',3.1)
         hibiscus(b,x,y,size)
     for i in range(17):
@@ -212,7 +264,7 @@ def garden(b):
         y=402+i*3.8+43*sin(i*.61)
         b.line(f'M{x:.1f} {y:.1f}q4 -6 9 -1','#aa4c55' if i%2 else '#cf6763',4.6)
     b.bands(13,645,972,['#6e404d','#754653','#784b54','#684251'],34,6,(-55,600))
-    b.bands(21,651,960,['#8c5760','#9d6769','#7e505b','#a66d6b'],3.8,12,(-34,581))
+    grain(b,21,247,['#8c5760','#a76162','#77505c','#b27969'],651)
 
 
 def desert(b):
@@ -223,24 +275,37 @@ def desert(b):
         w=max(5,(max(0,49**2-(y-205)**2))**.5)
         b.line(f'M{382-w:.1f} {y:.1f}Q382 {y-3:.1f} {382+w:.1f} {y:.1f}',
                ['#f9d588','#f7df9f','#f6ce7b'][i%3],7)
-    b.bands(18,33,346,['#93566a','#b47476','#d19178','#edb487'],3.1,19,(-42,580))
-    for i in range(27):
-        y=340+i*8.8
-        b.line(f'M-30 {y+37:.1f}L86 {y-29:.1f}L188 {y-40:.1f}L244 {y+6:.1f}'
-               f'L330 {y-20:.1f}L398 {y-14:.1f}L571 {y+39:.1f}',
-               ['#754b59','#8a5257','#a06562','#9b5d55'][i%4],12)
+    for i in range(18):
+        x=-31+(i*89)%532
+        y=29+(i*61)%301
+        reach=41+(i*37)%114
+        b.line(f'M{x} {y}q{reach*.54:.1f} {-18-i%4*5} {reach} {-6+i%3*6}',
+               ['#bd7d7b','#d89b80','#efa874','#a76170'][i%4],3+i%4,.78)
+    ridges=[
+        ([(0,433),(91,400),(172,409),(243,396),(323,350),(422,336),(540,384)],
+         ['#8a5b69','#a36c73','#b27a77']),
+        ([(0,432),(73,386),(166,350),(194,377),(241,430),(378,413),(540,463)],
+         ['#77505e','#996368','#ab756c']),
+        ([(0,547),(106,512),(149,471),(228,457),(329,514),(419,493),(540,524)],
+         ['#7c4f58','#9b635f','#b77567']),
+    ]
+    for layer,(ridge,colors) in enumerate(ridges):
+        for i in range(9):
+            rise=i*(10+layer*2)
+            points=[(x,y+rise+4*sin(j*1.2+i*.33)) for j,(x,y) in enumerate(ridge)]
+            b.line(trace(points),colors[(i+i//4)%len(colors)],16+layer*2)
     for i in range(16):
         k=i*3.2
-        b.line(f'M{312+k*.22:.1f} {475+k*.22:.1f}Q{413+k*.27:.1f} 539 {326+k:.1f} '
-               f'579Q{232+k:.1f} 634 {357+k*1.19:.1f} 690',
-               ['#b68764','#d0a373','#c19169','#ddae79'][i%4],5)
+        b.line(f'M{441+k*.08:.1f} {474+k*.18:.1f}Q{485+k*.26:.1f} 526 {441+k*.32:.1f} '
+               f'574Q{414+k*.73:.1f} 630 {482+k*1.11:.1f} 688',
+               ['#be9164','#d8b47f','#c99868','#edb983'][i%4],4.6)
     for x,y,tx,ty,reach in [(32,694,52,457,31),(511,696,485,459,42),(436,699,466,534,26)]:
         sprig(b,x,y,tx,ty,9,['#627052','#778357','#8b905b','#677951'],reach,slender=True)
     for x,y,size in [(67,582,14),(97,632,12),(433,593,16),(475,615,13),(505,553,17),(469,527,11)]:
         b.line(f'M{x-12} 692Q{x+9} {y+37} {x} {y}', '#7b8156',2.5)
         b.flowers([(x,y)],['#c9844e','#e3a151','#edb761','#f6cb73'],10,size)
     b.bands(13,662,972,['#9b6845','#a36e43','#b07648','#aa7347'],35,2,(-55,600))
-    b.bands(23,677,968,['#c28d59','#d0a069','#835c49','#af7b56'],3.6,8,(-38,585))
+    grain(b,23,273,['#ca925c','#e0aa6a','#805b55','#ad7657'],677,968)
 
 
 def contact_shadows(b, centers, color):
