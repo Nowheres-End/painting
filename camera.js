@@ -1,0 +1,312 @@
+const canvas = document.querySelector('#canvas');
+const video = document.querySelector('#source');
+const startButton = document.querySelector('#start');
+const switchButton = document.querySelector('#switch');
+const stopButton = document.querySelector('#stop');
+const status = document.querySelector('#status');
+const brush = canvas.getContext('2d', { alpha: false });
+const sample = document.createElement('canvas');
+sample.width = 108;
+sample.height = 192;
+const readings = sample.getContext('2d', { willReadFrequently: true });
+const width = canvas.width;
+const height = canvas.height;
+const frameInterval = 120;
+const linen = '#c4ad83';
+const tiers = [
+  { columns: 8, rows: 14, length: 80, diameter: 79, weight: 1.2 },
+  { columns: 17, rows: 30, length: 45, diameter: 32, weight: 1 },
+  { columns: 31, rows: 55, length: 25, diameter: 13, weight: .82 },
+];
+
+for (const tier of tiers) {
+  tier.colors = new Float32Array(tier.columns * tier.rows * 3).fill(-1);
+  tier.cursor = 0;
+}
+
+let stream;
+let facing = 'environment';
+let availableCameras = 0;
+let requestId = 0;
+let opening = false;
+let animation;
+let pixels;
+let paintedStroke;
+let strokeNumber = 0;
+let coarseIndex = 0;
+let sampledAt = -Infinity;
+let lastSceneReset = -Infinity;
+let mirror = false;
+
+function fillLinen() {
+  brush.fillStyle = linen;
+  brush.fillRect(0, 0, width, height);
+}
+
+function setControls(message) {
+  startButton.hidden = Boolean(stream);
+  startButton.disabled = opening;
+  switchButton.hidden = !stream || availableCameras < 2;
+  switchButton.disabled = opening;
+  stopButton.hidden = !stream;
+  status.textContent = message;
+}
+
+function pixelIndex(x, y) {
+  const sx = Math.max(0, Math.min(sample.width - 1, Math.round(x)));
+  const sy = Math.max(0, Math.min(sample.height - 1, Math.round(y)));
+  return 4 * (sy * sample.width + sx);
+}
+
+function luminosity(x, y) {
+  const i = pixelIndex(x, y);
+  return pixels[i] * .2126 + pixels[i + 1] * .7152 + pixels[i + 2] * .0722;
+}
+
+function locationInTier(tier, index) {
+  const row = Math.floor(index / tier.columns);
+  const column = index % tier.columns;
+  return [(column + .5) * width / tier.columns, (row + .5) * height / tier.rows];
+}
+
+function sourceIndex(x, y) {
+  return pixelIndex(x * sample.width / width, y * sample.height / height);
+}
+
+function colorError(tier, cell, i) {
+  const position = cell * 3;
+  if (tier.colors[position] < 0) return 72;
+  return (Math.abs(pixels[i] - tier.colors[position]) +
+    Math.abs(pixels[i + 1] - tier.colors[position + 1]) +
+    Math.abs(pixels[i + 2] - tier.colors[position + 2])) / 3;
+}
+
+function capture(now) {
+  if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth) return;
+  const scale = Math.min(video.videoWidth / sample.width, video.videoHeight / sample.height);
+  const sourceWidth = sample.width * scale;
+  const sourceHeight = sample.height * scale;
+  readings.setTransform(mirror ? -1 : 1, 0, 0, 1, mirror ? sample.width : 0, 0);
+  readings.drawImage(video, (video.videoWidth - sourceWidth) / 2, (video.videoHeight - sourceHeight) / 2,
+    sourceWidth, sourceHeight, 0, 0, sample.width, sample.height);
+  pixels = readings.getImageData(0, 0, sample.width, sample.height).data;
+  sampledAt = now;
+
+  const base = tiers[0];
+  const cells = base.columns * base.rows;
+  if (coarseIndex < cells || now - lastSceneReset < 1600) return;
+
+  let changed = 0;
+  for (let cell = 0; cell < cells; cell++) {
+    const [x, y] = locationInTier(base, cell);
+    if (colorError(base, cell, sourceIndex(x, y)) > 29) changed++;
+  }
+  if (changed > cells * .46) {
+    coarseIndex = 0;
+    lastSceneReset = now;
+  }
+}
+
+function chooseMark() {
+  const base = tiers[0];
+  if (coarseIndex < base.columns * base.rows) {
+    const row = Math.floor(coarseIndex / base.columns);
+    const offset = coarseIndex % base.columns;
+    coarseIndex++;
+    return [base, row * base.columns + (row % 2 ? base.columns - offset - 1 : offset)];
+  }
+
+  const tier = tiers[strokeNumber % 13 === 0 ? 0 : strokeNumber % 3 === 0 ? 1 : 2];
+  let selected = tier.cursor;
+  let best = -1;
+  for (let i = 0; i < 26; i++) {
+    const cell = tier.cursor;
+    tier.cursor = (tier.cursor + 97) % (tier.columns * tier.rows);
+    const [x, y] = locationInTier(tier, cell);
+    const score = colorError(tier, cell, sourceIndex(x, y)) * tier.weight;
+    if (score > best) {
+      selected = cell;
+      best = score;
+    }
+    if (tier.colors[cell * 3] < 0) break;
+  }
+  return [tier, selected];
+}
+
+function brushColor(r, g, b, light, tint) {
+  const gray = .24 * r + .61 * g + .15 * b;
+  const channel = (value, bias) => Math.min(255, Math.max(0,
+    Math.round(gray + (value - gray) * 1.28 + light + bias)));
+  return `rgb(${channel(r, tint + 4)} ${channel(g, tint * .24)} ${channel(b, -tint * .7 - 2)})`;
+}
+
+function newStroke(now) {
+  const [tier, cell] = chooseMark();
+  const [cx, cy] = locationInTier(tier, cell);
+  const index = sourceIndex(cx, cy);
+  const colorSlot = cell * 3;
+  const r = pixels[index];
+  const g = pixels[index + 1];
+  const b = pixels[index + 2];
+  tier.colors.set([r, g, b], colorSlot);
+
+  const sx = cx * sample.width / width;
+  const sy = cy * sample.height / height;
+  const horizontal = luminosity(sx + 3, sy) - luminosity(sx - 3, sy);
+  const vertical = luminosity(sx, sy + 3) - luminosity(sx, sy - 3);
+  const edge = Math.hypot(horizontal, vertical);
+  const sequence = ++strokeNumber;
+  const rhythm = Math.sin(sequence * 2.399);
+  const angle = tier === tiers[0] ? .20 * Math.sin(cy / 110 + cx / 174) :
+    edge > 11 ? Math.atan2(vertical, horizontal) + Math.PI / 2 + rhythm * .19 :
+      .65 * Math.sin(cy / 118 + cx / 145) + rhythm * .35;
+
+  const length = Math.min(tier === tiers[0] ? 92 : edge > 34 ? 37 : 57,
+    tier.length * (.89 + .27 * (rhythm + 1) / 2));
+  const diameter = tier.diameter * (.88 + .22 * Math.cos(sequence * 1.7) ** 2);
+  const lanes = tier === tiers[0] ? 5 : 3;
+  const spacing = diameter / lanes;
+
+  return {
+    at: now,
+    duration: tier === tiers[0] ? 19 : 24 + 8 * Math.abs(rhythm),
+    x: cx + rhythm * diameter * .13,
+    y: cy + Math.cos(sequence * 1.13) * diameter * .13,
+    ux: Math.cos(angle), uy: Math.sin(angle),
+    length, spacing,
+    bend: rhythm * length * .12,
+    progress: 0,
+    lanes: Array.from({ length: lanes }, (_, i) => ({
+      across: (i - (lanes - 1) / 2) * spacing,
+      lag: .12 * (.5 + .5 * Math.sin(i * 1.7 + sequence)),
+      color: brushColor(r, g, b, [-9, 8, 2, 13, -4][i], 6 * Math.sin(sequence * .63)),
+    })),
+  };
+}
+
+function paintTo(stroke, progress) {
+  brush.lineCap = 'round';
+  brush.globalAlpha = .87;
+  for (const lane of stroke.lanes) {
+    const from = Math.max(0, (stroke.progress - lane.lag) / (1 - lane.lag));
+    const to = Math.max(0, (progress - lane.lag) / (1 - lane.lag));
+    if (to <= from) continue;
+
+    const coordinate = t => {
+      const along = (t - .5) * stroke.length;
+      const across = lane.across + stroke.bend * (4 * t * (1 - t));
+      return [stroke.x + along * stroke.ux - across * stroke.uy,
+        stroke.y + along * stroke.uy + across * stroke.ux];
+    };
+
+    brush.strokeStyle = lane.color;
+    brush.lineWidth = stroke.spacing * (1.04 + .34 * Math.sin(Math.PI * (from + to) / 2));
+    brush.beginPath();
+    brush.moveTo(...coordinate(from));
+    brush.quadraticCurveTo(...coordinate((from + to) / 2), ...coordinate(to));
+    brush.stroke();
+  }
+  brush.globalAlpha = 1;
+  stroke.progress = progress;
+}
+
+function animate(now) {
+  if (now - sampledAt >= frameInterval) capture(now);
+  if (pixels) {
+    paintedStroke ??= newStroke(now);
+    const progress = Math.min(1, (now - paintedStroke.at) / paintedStroke.duration);
+    paintTo(paintedStroke, progress);
+    if (progress === 1) {
+      paintedStroke = newStroke(now);
+    }
+  }
+  animation = requestAnimationFrame(animate);
+}
+
+function releaseCamera() {
+  cancelAnimationFrame(animation);
+  stream?.getTracks().forEach(track => track.stop());
+  stream = undefined;
+  video.srcObject = null;
+  pixels = undefined;
+  paintedStroke = undefined;
+}
+
+function stopCamera(message = 'Camera stopped. Start it again to paint a new view.') {
+  requestId++;
+  opening = false;
+  releaseCamera();
+  setControls(message);
+}
+
+function cameraMessage(error) {
+  if (error.name === 'NotAllowedError' || error.name === 'SecurityError') {
+    return 'Camera access was denied. Allow it in your browser settings and try again.';
+  }
+  if (error.name === 'NotFoundError' || error.name === 'OverconstrainedError') {
+    return 'No camera was found. Connect a camera and try again.';
+  }
+  return 'The camera could not start. Check whether another app is using it and try again.';
+}
+
+async function startCamera(nextFacing) {
+  if (opening) return;
+  if (!navigator.mediaDevices?.getUserMedia) {
+    setControls('Camera access requires a supported browser and a secure connection.');
+    return;
+  }
+
+  const id = ++requestId;
+  opening = true;
+  releaseCamera();
+  setControls('Waiting for camera access…');
+
+  try {
+    const access = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: nextFacing }, width: { ideal: 960 }, height: { ideal: 1280 } },
+    });
+
+    if (id !== requestId) {
+      access.getTracks().forEach(track => track.stop());
+      return;
+    }
+
+    stream = access;
+    const track = access.getVideoTracks()[0];
+    facing = track.getSettings().facingMode || nextFacing;
+    mirror = facing === 'user';
+    track.addEventListener('ended', () => {
+      if (stream === access) stopCamera('The camera disconnected. Start it again to continue.');
+    }, { once: true });
+    video.srcObject = access;
+    await video.play();
+    if (id !== requestId) return;
+
+    sampledAt = -Infinity;
+    lastSceneReset = -Infinity;
+    coarseIndex = 0;
+    strokeNumber = 0;
+    for (const tier of tiers) {
+      tier.colors.fill(-1);
+      tier.cursor = 0;
+    }
+    fillLinen();
+    animation = requestAnimationFrame(animate);
+    opening = false;
+    setControls('Painting live. The camera feed stays on this device.');
+    navigator.mediaDevices.enumerateDevices?.().then(devices => {
+      if (id !== requestId) return;
+      availableCameras = devices.filter(device => device.kind === 'videoinput').length;
+      setControls('Painting live. The camera feed stays on this device.');
+    }).catch(() => {});
+  } catch (error) {
+    if (id === requestId) stopCamera(cameraMessage(error));
+  }
+}
+
+fillLinen();
+startButton.addEventListener('click', () => startCamera(facing));
+switchButton.addEventListener('click', () => startCamera(facing === 'user' ? 'environment' : 'user'));
+stopButton.addEventListener('click', () => stopCamera());
+window.addEventListener('pagehide', () => stopCamera());

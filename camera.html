@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#211e1a">
+  <title>Live Camera Painting · Nowhere’s End</title>
+  <style>
+    :root { color-scheme: dark; background: #211e1a; color: #f4e8cf; }
+    body {
+      margin: 0; min-height: 100vh; min-height: 100dvh;
+      display: grid; grid-template-rows: auto 1fr auto;
+      font-family: Georgia, serif;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: .65rem 1rem; flex-wrap: wrap; padding: .7rem 1rem;
+    }
+    h1 { margin: 0; font-weight: normal; font-size: clamp(1.12rem, 4vw, 1.55rem); }
+    nav { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+    a, button { color: inherit; font: 500 .84rem system-ui, sans-serif; }
+    a { padding: .55rem .25rem; text-underline-offset: .2em; }
+    button {
+      background: #40382a; border: 1px solid #887653; border-radius: .3rem;
+      padding: .53rem .7rem; cursor: pointer;
+    }
+    button:disabled { opacity: .6; cursor: wait; }
+    :focus-visible { outline: 2px solid #f2d68f; outline-offset: 3px; }
+    main { min-height: 0; display: grid; place-items: center; container-type: size; }
+    .surface {
+      position: relative; width: min(100vw, 48dvh); width: min(100cqw, 56.25cqh);
+      aspect-ratio: 9 / 16; background: #c4ad83;
+      box-shadow: 0 0 2.5rem #0007;
+    }
+    .surface::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background: repeating-linear-gradient(0deg, #352a2115 0 1px, transparent 1px 4px),
+                  repeating-linear-gradient(90deg, #f0deb113 0 1px, transparent 1px 4px);
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    #source { position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    #status {
+      min-height: 1.25em; margin: 0; padding: .55rem 1rem .7rem;
+      text-align: center; color: #dfd2b6; font: .8rem system-ui, sans-serif;
+    }
+  </style>
+  <script type="module" src="camera.js?v=1"></script>
+</head>
+<body>
+  <header>
+    <h1>Live Camera Painting</h1>
+    <nav aria-label="Camera controls">
+      <a href="./">Bottle gallery</a>
+      <button id="start" type="button">Start camera</button>
+      <button id="switch" type="button" hidden>Switch camera</button>
+      <button id="stop" type="button" hidden>Stop camera</button>
+    </nav>
+  </header>
+  <main>
+    <div class="surface">
+      <canvas id="canvas" width="540" height="960" role="img"
+              aria-label="Live portrait painting made from the camera"></canvas>
+    </div>
+  </main>
+  <video id="source" autoplay muted playsinline aria-hidden="true"></video>
+  <p id="status" role="status" aria-live="polite">Start the camera to paint what it sees.</p>
+  <noscript><p>Enable JavaScript to paint from your camera.</p></noscript>
+</body>
+</html>
