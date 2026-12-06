@@ -13,6 +13,8 @@
   }).sort((first, second) => first.start - second.start);
 
   if (strokes.length === 0) return;
+  const playbackDuration = 5 * 60 * 1000;
+  const recordedDuration = strokes[strokes.length - 1].end;
   svg.classList.add('playing');
 
   let next = 0;
@@ -30,7 +32,7 @@
 
   function tick(now) {
     started ??= now;
-    const elapsed = now - started;
+    const elapsed = (now - started) * recordedDuration / playbackDuration;
 
     while (next < strokes.length && strokes[next].end <= elapsed) finish(strokes[next++]);
     if (next === strokes.length) {
