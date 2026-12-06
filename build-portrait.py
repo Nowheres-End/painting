@@ -64,6 +64,21 @@ class BrushStudy:
             value += weight * exp(-((x-cx)/rx)**2-((y-cy)/ry)**2)
         return value
 
+    @staticmethod
+    def material_direction(x, y):
+        if x > 327 and y > 413:
+            # Waistcoat, sleeve and trousers descend with the weight of the figure.
+            return pi*.44 + .23*sin(x/51+y/119)
+        if x < 306 and y > 672:
+            # The velvet apron drapes in arcs from the edge of the table.
+            return atan2(y-676,max(26,x-130)) - .34
+        if 74 < x < 294 and 290 < y < 545:
+            # Shelves carry horizontal light, while the taller bottle bay stands upright.
+            return 0 if abs(y-398)<11 or abs(y-516)<10 else pi*.47
+        if x < 126 and y < 287:
+            return atan2(y-208,x-44)+pi/2
+        return .42*sin(x/102+y/145)+.37*cos(y/85)
+
     def mark(self, x, y, radius, field, gray, coarse=False):
         r = self.random
         gx = float(self.sample(gray,x+radius*.65,y))-float(self.sample(gray,x-radius*.65,y))
@@ -72,7 +87,7 @@ class BrushStudy:
         if edge > 7:
             direction = atan2(gy,gx)+pi/2+r.uniform(-.22,.22)
         else:
-            direction = .52*sin(x/102+y/145)+.34*cos(y/85)
+            direction = self.material_direction(x,y)
         ux,uy=cos(direction),sin(direction)
         length=min(41.4, radius*r.uniform(2.4,3.65))
         if coarse:

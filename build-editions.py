@@ -1,6 +1,6 @@
 """Compose the harbor, garden, and desert editions from the painted bottle and glass."""
 from copy import deepcopy
-from math import cos, pi, sin
+from math import atan2, cos, pi, sin
 from pathlib import Path
 from random import Random
 import re
@@ -111,14 +111,15 @@ def hibiscus(b, x, y, size):
 
 
 def grain(b, count, near, palette, low=670, high=959):
-    # An oblique skim of color on the sill, denser close to the viewer.
+    # Short grain follows the table plane and fans outward toward the viewer.
     for i in range(count):
         t=i/max(1,count-1)
         y=low+(high-low)*t
-        x=near+((i*79)%479)-248
-        reach=29+(i*41)%130
-        bend=3+t*11
-        b.line(f'M{x} {y:.1f}q{reach*.54:.1f} {-bend:.1f} {reach} {-bend*1.5:.1f}',
+        x=18+(i*79)%503
+        direction=atan2(-(7+t*14), (62+abs(x-near)*.45)) if x<near else atan2(7+t*14, 65+abs(x-near)*.45)
+        reach=37+(i*41)%109
+        dx,dy=reach*cos(direction),reach*sin(direction)
+        b.line(f'M{x} {y:.1f}q{dx*.50-dy*.09:.1f} {dy*.49+dx*.035:.1f} {dx:.1f} {dy:.1f}',
                palette[i%len(palette)],2.1+i%4*.85,.65+t*.17)
 
 
@@ -197,13 +198,17 @@ def glade(b):
 
 def harbor(b):
     underpaint(b,['#202e56','#233b66','#263962','#2f4d75'])
-    for i in range(25):
-        x=4+(i*117)%490
-        y=22+(i*53)%385
-        reach=46+(i*27)%103
-        drift=-26+18*sin(i*.52)
-        b.line(f'M{x} {y}q{reach*.45:.1f} {drift:.1f} {reach} {drift*.42:.1f}',
-               ['#315881','#3a6191','#4a75a3','#667fa4','#43638b'][i%5],3.5+i%4,.83)
+    # Wind wraps around the crescent, opening into longer arcs above the harbor.
+    sky=[(-38,22,122,70),(22,64,145,100),(149,91,229,77),(263,112,371,66),
+         (-5,135,63,139),(183,151,260,107),(296,181,395,116),(399,133,532,82),
+         (-35,215,50,264),(154,285,258,246),(278,276,389,231),(408,232,562,179),
+         (0,323,92,350),(101,369,209,334),(222,343,344,301),(364,329,513,249),
+         (13,398,98,419),(108,423,227,399),(251,421,359,377),(368,398,552,343),
+         (19,37,85,55),(275,58,378,20),(424,72,551,40),(149,302,221,281),(292,463,383,433)]
+    for i,(x0,y0,x1,y1) in enumerate(sky):
+        lift=7+(i%5)*4
+        d=f'M{x0} {y0}Q{(x0+x1)/2:.1f} {(y0+y1)/2-lift:.1f} {x1} {y1}'
+        b.line(d,['#315881','#3a6191','#4a75a3','#667fa4','#43638b'][i%5],3.2+i%4,.81)
     for i in range(22):
         angle=(i%11)*2*pi/11
         radius=51+(i//11)*19
@@ -248,12 +253,17 @@ def harbor(b):
 
 def garden(b):
     underpaint(b,['#30263d','#3d293e','#492c43','#533243'])
+    # Tilt foliage marks along the stems, away from the flowers' radial curves.
+    knots=[(42,282,-1),(98,350,1),(166,234,-1),(313,210,1),(380,285,-1),
+           (421,402,1),(481,441,-1)]
     for i in range(19):
-        x=25+(i*79)%463
-        y=30+(i*59)%590
-        reach=32+(i*31)%106
-        b.line(f'M{x} {y}q{reach*.42:.1f} {-19-i%4*5} {reach} {-12-i%3*6}',
-               ['#60444e','#78575a','#793d52','#a45d64','#4a5a49'][i%5],3.9+i%4,.69)
+        x,y,side=knots[i%len(knots)]
+        spread=11+(i%4)*5
+        root_x=x+(i//7)*side*13
+        root_y=y+(i//7)*34
+        b.line(f'M{root_x} {root_y}q{side*spread*.63:.1f} {-spread*.3:.1f} '
+               f'{side*spread*1.7:.1f} {-spread*1.8:.1f}',
+               ['#60444e','#687358','#793d52','#946d61','#4a5a49'][i%5],3.9+i%4,.74)
     for x,y,tx,ty,reach in [(22,700,38,405,34),(502,695,479,260,40),(436,696,446,321,28),
                             (362,698,384,442,27),(104,697,74,399,32)]:
         sprig(b,x,y,tx,ty,7,['#456854','#78a073','#557b61','#9c9866'],reach)
@@ -276,7 +286,7 @@ def desert(b):
         w=max(5,(max(0,49**2-(y-205)**2))**.5)
         b.line(f'M{382-w:.1f} {y:.1f}Q382 {y-3:.1f} {382+w:.1f} {y:.1f}',
                ['#f9d588','#f7df9f','#f6ce7b'][i%3],7)
-    for i in range(18):
+    for i in range(12):
         x=-31+(i*89)%532
         y=29+(i*61)%301
         reach=41+(i*37)%114
@@ -295,6 +305,11 @@ def desert(b):
             rise=i*(10+layer*2)
             points=[(x,y+rise+4*sin(j*1.2+i*.33)) for j,(x,y) in enumerate(ridge)]
             b.line(trace(points),colors[(i+i//4)%len(colors)],16+layer*2)
+    # Vertical cuts break the bedding lines where sunlight catches a rock face.
+    for x,y,dx,dy in [(72,398,20,62),(143,367,-13,48),(170,400,27,58),
+                      (282,483,32,56),(422,390,11,47),(480,422,-19,56)]:
+        b.line(f'M{x} {y}q{dx*.31:.1f} {dy*.57:.1f} {dx} {dy}',
+               '#c58a73' if dx>0 else '#684657',4.1,.61)
     for i in range(16):
         k=i*3.2
         b.line(f'M{441+k*.08:.1f} {474+k*.18:.1f}Q{485+k*.26:.1f} 526 {441+k*.32:.1f} '
