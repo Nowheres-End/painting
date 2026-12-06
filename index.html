@@ -8,21 +8,18 @@
   <style>
     html { background: #c4ad83; }
     body { margin: 0; }
-    img {
+    iframe {
       display: block;
       width: 100%;
       height: 100vh;
       height: 100dvh;
-      object-fit: contain;
+      border: 0;
     }
   </style>
 </head>
 <body>
   <main>
-    <picture>
-      <source media="(prefers-reduced-motion: reduce)" srcset="the-green-hour.svg?v=12#still">
-      <img src="the-green-hour.svg?v=12" width="1080" height="1920" alt="The Green Hour, a Van Gogh–inspired still life of a Nowheres End absinthe bottle, a clouded glass, and wormwood">
-    </picture>
+    <iframe src="the-green-hour.svg?v=13" title="The Green Hour, a Van Gogh–inspired still life of a Nowheres End absinthe bottle, a clouded glass, and wormwood" tabindex="-1"></iframe>
   </main>
 </body>
 </html>
