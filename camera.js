@@ -14,8 +14,9 @@ const width = canvas.width;
 const height = canvas.height;
 const frameInterval = 120;
 const linen = '#c4ad83';
+const maxBrushDiameter = width * 2.5 / 36 * .94;
 const tiers = [
-  { columns: 8, rows: 14, length: 80, diameter: 79, weight: 1.2 },
+  { columns: 11, rows: 23, length: 66, diameter: 38, weight: 1.2 },
   { columns: 17, rows: 30, length: 45, diameter: 32, weight: 1 },
   { columns: 31, rows: 55, length: 25, diameter: 13, weight: .82 },
 ];
@@ -88,17 +89,23 @@ function capture(now) {
   readings.setTransform(mirror ? -1 : 1, 0, 0, 1, mirror ? sample.width : 0, 0);
   readings.drawImage(video, (video.videoWidth - sourceWidth) / 2, (video.videoHeight - sourceHeight) / 2,
     sourceWidth, sourceHeight, 0, 0, sample.width, sample.height);
+  const previousFrame = pixels;
   pixels = readings.getImageData(0, 0, sample.width, sample.height).data;
   sampledAt = now;
 
   const base = tiers[0];
   const cells = base.columns * base.rows;
-  if (coarseIndex < cells || now - lastSceneReset < 1600) return;
+  if (!previousFrame || now - lastSceneReset < 1600) return;
 
   let changed = 0;
   for (let cell = 0; cell < cells; cell++) {
     const [x, y] = locationInTier(base, cell);
-    if (colorError(base, cell, sourceIndex(x, y)) > 29) changed++;
+    const i = sourceIndex(x, y);
+    const change = coarseIndex < cells
+      ? (Math.abs(pixels[i] - previousFrame[i]) + Math.abs(pixels[i + 1] - previousFrame[i + 1]) +
+          Math.abs(pixels[i + 2] - previousFrame[i + 2])) / 3
+      : colorError(base, cell, i);
+    if (change > 29) changed++;
   }
   if (changed > cells * .46) {
     coarseIndex = 0;
@@ -162,13 +169,13 @@ function newStroke(now) {
 
   const length = Math.min(tier === tiers[0] ? 92 : edge > 34 ? 37 : 57,
     tier.length * (.89 + .27 * (rhythm + 1) / 2));
-  const diameter = tier.diameter * (.88 + .22 * Math.cos(sequence * 1.7) ** 2);
+  const diameter = Math.min(maxBrushDiameter, tier.diameter * (.88 + .22 * Math.cos(sequence * 1.7) ** 2));
   const lanes = tier === tiers[0] ? 5 : 3;
   const spacing = diameter / lanes;
 
   return {
     at: now,
-    duration: tier === tiers[0] ? 19 : 24 + 8 * Math.abs(rhythm),
+    duration: tier === tiers[0] ? 14 : 24 + 8 * Math.abs(rhythm),
     x: cx + rhythm * diameter * .13,
     y: cy + Math.cos(sequence * 1.13) * diameter * .13,
     ux: Math.cos(angle), uy: Math.sin(angle),
@@ -177,33 +184,38 @@ function newStroke(now) {
     progress: 0,
     lanes: Array.from({ length: lanes }, (_, i) => ({
       across: (i - (lanes - 1) / 2) * spacing,
-      lag: .12 * (.5 + .5 * Math.sin(i * 1.7 + sequence)),
+      lag: .075 * (.5 + .5 * Math.sin(i * 1.7 + sequence)),
+      reach: .90 + .10 * (.5 + .5 * Math.cos(i * 2.3 + sequence)),
       color: brushColor(r, g, b, [-9, 8, 2, 13, -4][i], 6 * Math.sin(sequence * .63)),
     })),
   };
 }
 
 function paintTo(stroke, progress) {
-  brush.lineCap = 'round';
   brush.globalAlpha = .87;
   for (const lane of stroke.lanes) {
-    const from = Math.max(0, (stroke.progress - lane.lag) / (1 - lane.lag));
-    const to = Math.max(0, (progress - lane.lag) / (1 - lane.lag));
+    const from = Math.min(lane.reach, Math.max(0, (stroke.progress - lane.lag) / (1 - lane.lag)));
+    const to = Math.min(lane.reach, Math.max(0, (progress - lane.lag) / (1 - lane.lag)));
     if (to <= from) continue;
 
-    const coordinate = t => {
+    const coordinate = (t, side) => {
       const along = (t - .5) * stroke.length;
-      const across = lane.across + stroke.bend * (4 * t * (1 - t));
+      const pressure = t < .65 ? 1 + .12 * Math.sin(Math.PI * t / .65) :
+        1 - .79 * (t - .65) / .35;
+      const across = lane.across + stroke.bend * (4 * t * (1 - t))
+        + side * stroke.spacing * .55 * pressure;
       return [stroke.x + along * stroke.ux - across * stroke.uy,
         stroke.y + along * stroke.uy + across * stroke.ux];
     };
-
-    brush.strokeStyle = lane.color;
-    brush.lineWidth = stroke.spacing * (1.04 + .34 * Math.sin(Math.PI * (from + to) / 2));
+    const mid = (from + to) / 2;
+    brush.fillStyle = lane.color;
     brush.beginPath();
-    brush.moveTo(...coordinate(from));
-    brush.quadraticCurveTo(...coordinate((from + to) / 2), ...coordinate(to));
-    brush.stroke();
+    brush.moveTo(...coordinate(from, -1));
+    brush.quadraticCurveTo(...coordinate(mid, -1), ...coordinate(to, -1));
+    brush.lineTo(...coordinate(to, 1));
+    brush.quadraticCurveTo(...coordinate(mid, 1), ...coordinate(from, 1));
+    brush.closePath();
+    brush.fill();
   }
   brush.globalAlpha = 1;
   stroke.progress = progress;

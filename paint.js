@@ -26,6 +26,7 @@
   const initialTime = Number.isFinite(savedTime) ? Math.min(playbackDuration, Math.max(0, savedTime)) : 0;
   const reloadWeight = 850;
   const reloadFraction = .28;
+  const maxBrushWidthCm = 2.5;
   const centimetersPerUnit = 73.7 / svg.viewBox.baseVal.width;
   const toCanvas = svg.getCTM().inverse();
   const maskTargets = new Map(Array.from(svg.querySelectorAll('[mask]'), target => [
@@ -104,18 +105,20 @@
     return (Math.hypot(a + d, b - c) + Math.hypot(a - d, b + c)) / 2;
   }
 
-  function makePart(tip, length, count, index, seed, trimScale) {
+  function makePart({tip, length, width, across, cmScale}, count, index, seed, trimScale) {
     const step = length / count;
-    const width = Number(tip.getAttribute('stroke-width'));
-    const phase = seed * .014 + index * 2.399;
+    const phase = seed * .014 + index * 2.399 + across * .27;
     const boundary = i => i === 0 || i === count ? i * step :
       (i + .065 * Math.sin(i * 2.11 + seed * .009)) * step;
     const trim = Math.min(step * trimScale, width + 1.7);
     const start = boundary(index) + trim * (.36 + .12 * Math.sin(phase));
-    const end = boundary(index + 1) - trim * (.64 + .12 * Math.cos(phase));
+    const end = boundary(index + 1) - trim * (.64 + .22 * Math.cos(phase));
     const samples = Math.max(3, Math.ceil((end - start) / 4));
     const points = [];
     let previous;
+    let previousMark;
+    let paintedDistance = 0;
+    const limit = 5.98 / cmScale;
     const bend = Math.min(2.3, step * .075) * Math.sin(phase);
     for (let i = 0; i <= samples; i++) {
       const t = i / samples;
@@ -126,12 +129,25 @@
       const dx = after.x - before.x;
       const dy = after.y - before.y;
       const norm = Math.hypot(dx, dy) || 1;
-      const shift = bend * (.32 + .68 * Math.sin(Math.PI * t));
+      const shift = across + bend * (.32 + .68 * Math.sin(Math.PI * t));
       const continues = previous && Math.hypot(point.x - previous.x, point.y - previous.y)
         <= (end - start) / samples + .6;
-      points.push((continues ? 'L' : 'M') + (point.x - dy / norm * shift).toFixed(2)
-        + ' ' + (point.y + dx / norm * shift).toFixed(2));
+      let x = point.x - dy / norm * shift;
+      let y = point.y + dx / norm * shift;
+      if (continues) {
+        const reach = Math.hypot(x - previousMark.x, y - previousMark.y);
+        if (paintedDistance + reach > limit) {
+          const remaining = (limit - paintedDistance) / reach;
+          x = previousMark.x + (x - previousMark.x) * remaining;
+          y = previousMark.y + (y - previousMark.y) * remaining;
+          points.push('L' + x.toFixed(2) + ' ' + y.toFixed(2));
+          break;
+        }
+        paintedDistance += reach;
+      }
+      points.push((continues ? 'L' : 'M') + x.toFixed(2) + ' ' + y.toFixed(2));
       previous = point;
+      previousMark = { x, y };
     }
 
     const part = tip.cloneNode(false);
@@ -139,19 +155,46 @@
     part.removeAttribute('data-start');
     part.removeAttribute('data-duration');
     part.setAttribute('d', points.join(''));
-    if (trimScale >= .2 && width > 12) part.style.strokeLinecap = 'butt';
+    part.setAttribute('stroke-width', width.toFixed(3));
+    part.style.strokeLinecap = trimScale < .12 && width > 4 ? 'square' : 'butt';
     return part;
   }
 
-  function separatePaintLoads(stroke, lengths, trimScale) {
-    const parts = Array.from({ length: stroke.loads }, (_, index) => {
-      const element = document.createElementNS(svg.namespaceURI, 'g');
-      element.setAttribute('data-load', '');
-      const tips = stroke.tips.map((tip, i) =>
-        makePart(tip, lengths[i], stroke.loads, index, stroke.order, trimScale));
-      element.append(...tips);
-      return {element, tips};
-    });
+  function brushGroups(tips) {
+    const groups = [[]];
+    let used = 0;
+    for (const tip of tips) {
+      const slices = Math.max(1, Math.ceil(tip.width * tip.cmScale / maxBrushWidthCm));
+      const spacing = tip.width / slices;
+      // Overlap neighboring lanes just enough to cover the broad undercoat.
+      const width = slices === 1 ? tip.width :
+        Math.min(spacing * 1.18, (maxBrushWidthCm - .001) / tip.cmScale);
+      const span = width * tip.cmScale;
+      for (let i = 0; i < slices; i++) {
+        if (used + span > maxBrushWidthCm + 1e-8) {
+          groups.push([]);
+          used = 0;
+        }
+        groups[groups.length - 1].push({
+          ...tip, width, across: (i - (slices - 1) / 2) * spacing,
+        });
+        used += span;
+      }
+    }
+    return groups;
+  }
+
+  function separatePaintLoads(stroke, lanes, lengthLoads, trimScale) {
+    const parts = [];
+    for (let index = 0; index < lengthLoads; index++) {
+      for (const lane of lanes) {
+        const element = document.createElementNS(svg.namespaceURI, 'g');
+        element.setAttribute('data-load', '');
+        const tips = lane.map(tip => makePart(tip, lengthLoads, index, stroke.order, trimScale));
+        element.append(...tips);
+        parts.push({element, tips});
+      }
+    }
 
     if (stroke.element.localName === 'path') {
       const group = document.createElementNS(svg.namespaceURI, 'g');
@@ -162,6 +205,7 @@
     }
     stroke.element.replaceChildren(...parts.map(part => part.element));
     stroke.parts = parts;
+    stroke.loads = parts.length;
     stroke.finishedParts = 0;
   }
 
@@ -171,27 +215,32 @@
   for (const stroke of playback) {
     const mask = stroke.element.closest('mask');
     const target = maskTargets.get(mask?.id);
-    const lengths = stroke.tips.map(tip => tip.getTotalLength());
-    let distance = 0;
-    let brushWidth = 0;
-    for (const [i, tip] of stroke.tips.entries()) {
-      const scale = canvasScale(tip, target) * centimetersPerUnit;
-      distance = Math.max(distance, lengths[i] * scale);
-      brushWidth += Number(tip.getAttribute('stroke-width')) * scale;
-    }
+    const tips = stroke.tips.map(tip => ({
+      tip, length: tip.getTotalLength(), width: Number(tip.getAttribute('stroke-width')),
+      cmScale: canvasScale(tip, target) * centimetersPerUnit,
+      across: 0,
+    }));
+    const distance = Math.max(...tips.map(tip => tip.length * tip.cmScale));
+    const brushWidth = tips.reduce((sum, tip) => sum + tip.width * tip.cmScale, 0);
     const paintsLabel = target?.closest('#bottle-label');
     const paintsLandscape = target?.closest('[aria-label="Painted landscape"]');
     const independent = distance > 6 && (!mask || paintsLabel || paintsLandscape);
-    const paintLoad = independent ? Math.min(5.1, 2.6 + brushWidth * 1.35)
+    const lanes = brushWidth > maxBrushWidthCm ? brushGroups(tips) : [tips];
+    const paintLoad = independent || lanes.length > 1
+      ? Math.min(5.1, 2.6 + Math.min(brushWidth, maxBrushWidthCm) * 1.35)
       : Math.min(6, 1.2 + brushWidth * 1.65);
     const minimumLengthLimit = Math.max(1, Math.floor(distance / 1.2));
-    stroke.loads = Math.max(1, Math.min(minimumLengthLimit, Math.ceil(distance / paintLoad)));
-    if (independent) {
-      const broadMark = paintsLandscape || brushWidth / centimetersPerUnit >= 13;
-      separatePaintLoads(stroke, lengths, broadMark ? .035 : paintsLabel ? .12 : .22);
+    const lengthLoads = Math.max(1, Math.min(minimumLengthLimit, Math.ceil(distance / paintLoad)));
+    stroke.loads = lengthLoads;
+    if (independent || lanes.length > 1) {
+      const broadMark = paintsLandscape || lanes.length > 1 || brushWidth / centimetersPerUnit >= 13;
+      separatePaintLoads(stroke, lanes, lengthLoads, broadMark ? .035 : paintsLabel ? .12 : .22);
+    } else {
+      for (const {tip} of tips) tip.style.strokeLinecap = 'butt';
     }
     stroke.start = recordedDuration;
-    recordedDuration += stroke.duration + (stroke.loads - 1) * reloadWeight;
+    recordedDuration += stroke.duration + (lengthLoads - 1) * reloadWeight +
+      (stroke.loads - lengthLoads) * 240;
     stroke.end = recordedDuration;
   }
 

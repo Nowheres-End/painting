@@ -140,7 +140,7 @@ def underpaint(brush, palette):
         blend=tone-index
         for column in columns:
             x=-2+column*544/(column_count-1)
-            half=20.45+.45*sin(column*1.36+row*.51)
+            half=21.45+.32*sin(column*1.36+row*.51)
             start,end=(x+half,x-half) if reverse else (x-half,x+half)
             y=row_height(x,row)
             d=f'M{start:.2f} {row_height(start,row):.2f}Q{x:.2f} {y:.2f} {end:.2f} {row_height(end,row):.2f}'

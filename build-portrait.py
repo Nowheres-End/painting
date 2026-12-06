@@ -166,7 +166,7 @@ def render(study, destination):
         elapsed+=duration
     painting.append(node('rect',width=WIDTH,height=HEIGHT,fill='url(#portrait-linen)',pointer_events='none'))
     root.append(painting)
-    root.append(node('script',href='paint.js?v=11'))
+    root.append(node('script',href='paint.js?v=12'))
     ET.indent(root)
     destination.write_text(ET.tostring(root,encoding='unicode')+'\n')
 
