@@ -105,28 +105,33 @@ def hibiscus(b, x, y, size):
 
 
 def underpaint(brush, palette):
-    # Each mark is its own short, loaded stroke. Offset adjacent rows and overlap
-    # the broad tips so the linen disappears in patches instead of long bands.
-    random=brush.random
-    patches=[]
-    for row in range(12):
-        for column in range(12):
-            x=column*(540/11)+(row%2-.5)*8+random.uniform(-2,2)
-            y=3+row*62+random.uniform(-5,5)
-            run=random.uniform(38,41)
-            rise=random.uniform(-5,5)
-            left,right=x-run/2,x+run/2
-            if (row+column)%2:
-                left,right=right,left
-            index=min(len(palette)-1,round(row*(len(palette)-1)/11))
-            if random.random()<.16:
-                index=max(0,min(len(palette)-1,index+random.choice((-1,1))))
-            d=f'M{left:.2f} {y-rise/2:.2f}Q{x:.2f} {y+random.uniform(-2,2):.2f} {right:.2f} {y+rise/2:.2f}'
-            patches.append((row+random.uniform(0,2.4),d,palette[index],random.uniform(78,86)))
-    for _,d,color,width in sorted(patches):
-        brush.line(d,color,width)
-    brush.underpaint_count = len(patches)
+    # Finish each curved row before continuing from that edge into the next.
+    # Each pass overlaps the previous one while following the same direction.
+    def row_height(x, row):
+        return 2+row*62 + 8*sin(x/126+row*.19) + 3*sin(x/67+row*.13)
 
+    row_count=12
+    column_count=12
+    colors=[tuple(int(color[i:i+2],16) for i in (1,3,5)) for color in palette]
+    for row in range(row_count):
+        reverse=bool(row%2)
+        columns=range(column_count-1,-1,-1) if reverse else range(column_count)
+        tone=row*(len(colors)-1)/(row_count-1)
+        index=int(tone)
+        next_index=min(index+1,len(colors)-1)
+        blend=tone-index
+        for column in columns:
+            x=-2+column*544/(column_count-1)
+            half=20.45+.45*sin(column*1.36+row*.51)
+            start,end=(x+half,x-half) if reverse else (x-half,x+half)
+            y=row_height(x,row)
+            d=f'M{start:.2f} {row_height(start,row):.2f}Q{x:.2f} {y:.2f} {end:.2f} {row_height(end,row):.2f}'
+            shade=2.3*sin(column*1.48+row*.57)
+            rgb=[max(0,min(255,round(a+(b-a)*blend+shade)))
+                 for a,b in zip(colors[index],colors[next_index])]
+            color='#'+''.join(f'{value:02x}' for value in rgb)
+            brush.line(d,color,82+2*sin(column*.85+row*.49))
+    brush.underpaint_count=row_count*column_count
 
 
 def glade(b):
