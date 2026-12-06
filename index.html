@@ -61,7 +61,7 @@
     </svg>
     <div id="canvas-gesture" aria-hidden="true"></div>
     <noscript>
-      <iframe src="absinthe-keeper.svg?v=36#still" title="The Absinthe Keeper" tabindex="-1"></iframe>
+      <iframe src="absinthe-keeper.svg?v=37#still" title="The Absinthe Keeper" tabindex="-1"></iframe>
     </noscript>
   </main>
   <script>
@@ -90,18 +90,21 @@
     let holdTimer;
     let holdDeadline;
     let changing = false;
+    let unpeelOnLoad = false;
     let swipe;
 
-    function showEdition() {
+    function showEdition(unpeel = false) {
       const [slug, title] = editions[editionIndex];
       const {elapsed} = canvases[editionIndex];
-      const source = new URL(slug + '.svg?v=36', document.baseURI);
+      const source = new URL(slug + '.svg?v=37', document.baseURI);
       if (elapsed > 0) source.searchParams.set('elapsed', elapsed.toFixed(3));
+      if (unpeel) source.searchParams.set('wait', '1');
       holdTimer = undefined;
       document.title = title;
       painting.title = title;
+      unpeelOnLoad = unpeel;
+      changing = unpeel;
       painting.src = source.href;
-      changing = false;
     }
 
     function drawPeel(progress) {
@@ -138,10 +141,14 @@
       foldLight.setAttribute('y2', center[1]);
     }
 
-    function revealCleanCanvas(destination, automatic) {
-      painting.classList.add('changing');
+    function hideFold() {
       painting.style.removeProperty('clip-path');
       peel.setAttribute('hidden', '');
+    }
+
+    function revealCleanCanvas(destination, automatic) {
+      painting.classList.add('changing');
+      hideFold();
       editionIndex = destination;
       if (automatic && canvases[destination].finished) {
         canvases[destination] = { elapsed: 0, finished: false, holdRemaining: finishedHold };
@@ -149,25 +156,34 @@
       setTimeout(showEdition, cleanCanvasHold);
     }
 
-    function peelCanvas(destination, automatic) {
+    function animateFold(reverse, done) {
       if (reducedMotion.matches) {
-        revealCleanCanvas(destination, automatic);
+        done();
         return;
       }
-      drawPeel(0);
+      drawPeel(reverse ? 1 : 0);
       peel.removeAttribute('hidden');
       let started;
       function animate(now) {
         started ??= now;
         const time = (now - started) / peelDuration;
         if (time >= 1 || reducedMotion.matches) {
-          revealCleanCanvas(destination, automatic);
+          done();
           return;
         }
-        drawPeel(time * time * (3 - 2 * time));
+        const progress = time * time * (3 - 2 * time);
+        drawPeel(reverse ? 1 - progress : progress);
         requestAnimationFrame(animate);
       }
       requestAnimationFrame(animate);
+    }
+
+    function holdFinishedPainting() {
+      if (holdTimer !== undefined) return;
+      const current = canvases[editionIndex];
+      const delay = current.holdRemaining > 0 ? current.holdRemaining : finishedHold;
+      holdDeadline = performance.now() + delay;
+      holdTimer = setTimeout(() => flip(1, true), delay);
     }
 
     function flip(direction, automatic = false) {
@@ -182,7 +198,13 @@
         current.holdRemaining = Math.max(0, holdDeadline - performance.now());
       }
       const destination = (editionIndex + direction + editions.length) % editions.length;
-      peelCanvas(destination, automatic);
+      if (direction < 0 && !reducedMotion.matches) {
+        painting.classList.add('changing');
+        editionIndex = destination;
+        showEdition(true);
+      } else {
+        animateFold(false, () => revealCleanCanvas(destination, automatic));
+      }
     }
 
     window.addEventListener('keydown', event => {
@@ -210,21 +232,27 @@
     gesture.addEventListener('pointercancel', () => { swipe = undefined; });
 
     painting.addEventListener('load', () => {
-      if (painting.contentWindow.location.href === painting.src) {
-        painting.classList.remove('changing');
+      if (painting.contentWindow.location.href !== painting.src) return;
+      if (unpeelOnLoad) drawPeel(1);
+      painting.classList.remove('changing');
+      if (unpeelOnLoad) {
+        animateFold(true, () => {
+          hideFold();
+          unpeelOnLoad = false;
+          changing = false;
+          painting.contentWindow.paintingPlayback?.resume();
+          if (canvases[editionIndex].finished) holdFinishedPainting();
+        });
       }
     });
 
     window.addEventListener('message', event => {
       if (event.origin !== location.origin || event.source !== painting.contentWindow ||
           event.data?.type !== 'painting-complete' || event.data.source !== painting.src ||
-          changing || holdTimer !== undefined) return;
+          (changing && !unpeelOnLoad)) return;
 
-      const current = canvases[editionIndex];
-      current.finished = true;
-      const delay = current.holdRemaining > 0 ? current.holdRemaining : finishedHold;
-      holdDeadline = performance.now() + delay;
-      holdTimer = setTimeout(() => flip(1, true), delay);
+      canvases[editionIndex].finished = true;
+      if (!changing) holdFinishedPainting();
     });
 
     showEdition();

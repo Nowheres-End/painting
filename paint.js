@@ -22,7 +22,8 @@
 
   if (strokes.length === 0) return;
   const playbackDuration = 5 * 60 * 1000;
-  const savedTime = Number(new URLSearchParams(location.search).get('elapsed'));
+  const playbackParams = new URLSearchParams(location.search);
+  const savedTime = Number(playbackParams.get('elapsed'));
   const initialTime = Number.isFinite(savedTime) ? Math.min(playbackDuration, Math.max(0, savedTime)) : 0;
   const reloadWeight = 850;
   const reloadFraction = .28;
@@ -253,7 +254,12 @@
   window.paintingPlayback = {
     pause() {
       cancelAnimationFrame(frame);
+      frame = undefined;
+      started = undefined;
       return completed ? playbackDuration : playTime;
+    },
+    resume() {
+      if (!completed && frame === undefined) frame = requestAnimationFrame(tick);
     },
   };
 
@@ -325,7 +331,7 @@
   }
 
   function tick(now) {
-    started ??= now - initialTime;
+    started ??= now - playTime;
     renderAt(now - started);
     if (!completed) frame = requestAnimationFrame(tick);
   }
@@ -338,5 +344,5 @@
   });
 
   if (initialTime > 0) renderAt(initialTime);
-  if (!completed) frame = requestAnimationFrame(tick);
+  if (!playbackParams.has('wait')) window.paintingPlayback.resume();
 })();
