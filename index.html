@@ -18,15 +18,41 @@
     iframe:not([src]) { display: none; }
     #painting.changing { visibility: hidden; }
     main {
+      position: relative;
+      overflow: hidden;
       background:
         repeating-linear-gradient(0deg, #1a232d12 0 1px, transparent 1px 4px),
         repeating-linear-gradient(90deg, #e2c78818 0 1px, transparent 1px 4px);
     }
+    .peel {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .peel[hidden] { display: none; }
   </style>
 </head>
 <body>
   <main>
     <iframe id="painting" class="changing" title="The Green Hour, a Van Gogh–inspired still life of a Nowheres End absinthe bottle, a clouded glass, and wormwood" tabindex="-1"></iframe>
+    <svg id="peel" class="peel" viewBox="0 0 540 960" aria-hidden="true" hidden>
+      <defs>
+        <linearGradient id="fold-light" gradientUnits="userSpaceOnUse">
+          <stop stop-color="#f1dfbc"/>
+          <stop offset=".46" stop-color="#d5bc93"/>
+          <stop offset=".83" stop-color="#aa8962"/>
+          <stop offset="1" stop-color="#7e6047"/>
+        </linearGradient>
+        <filter id="fold-shadow-blur" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="7"/>
+        </filter>
+      </defs>
+      <path id="fold-shadow" fill="none" stroke="#392b23" stroke-width="20" stroke-opacity=".27"
+            filter="url(#fold-shadow-blur)"/>
+      <path id="fold-back" fill="url(#fold-light)" stroke="#e5cba7" stroke-width="1.1"/>
+    </svg>
     <noscript>
       <iframe src="chloris-verte.svg?v=33#still" title="The Green Hour with the Chloris Verte bottle label" tabindex="-1"></iframe>
     </noscript>
@@ -42,6 +68,14 @@
     const requested = new URLSearchParams(location.search).get('variety');
     const finishedHold = 3 * 60 * 1000;
     const cleanCanvasHold = 1000;
+    const peelDuration = 1250;
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const peel = document.getElementById('peel');
+    const fold = document.getElementById('fold-back');
+    const shadow = document.getElementById('fold-shadow');
+    const foldLight = document.getElementById('fold-light');
+    const canvasWidth = 540;
+    const canvasHeight = 960;
     let editionIndex = Math.max(0, editions.findIndex(([slug]) => slug === requested));
     let holdTimer;
 
@@ -51,6 +85,69 @@
       document.title = title;
       painting.title = title;
       painting.src = slug + '.svg?v=33';
+    }
+
+    function drawPeel(progress) {
+      const cut = (canvasWidth + canvasHeight) * (1 - progress);
+      const low = Math.max(0, cut - canvasHeight);
+      const high = Math.min(canvasWidth, cut);
+      const a = [low, cut - low];
+      const b = [high, cut - high];
+      const corners = [[0, 0]];
+      if (cut >= canvasWidth) corners.push([canvasWidth, 0]);
+      corners.push(b, a);
+      if (cut >= canvasHeight) corners.push([0, canvasHeight]);
+
+      const viewport = painting.getBoundingClientRect();
+      const scale = Math.min(viewport.width / canvasWidth, viewport.height / canvasHeight);
+      const x0 = (viewport.width - canvasWidth * scale) / 2;
+      const y0 = (viewport.height - canvasHeight * scale) / 2;
+      painting.style.clipPath = 'polygon(' + corners.map(([x,y]) =>
+        (x0 + x * scale).toFixed(1) + 'px ' + (y0 + y * scale).toFixed(1) + 'px').join(',') + ')';
+
+      // A curled ribbon of canvas bends back over the diagonal fold.
+      const center = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const lift = Math.min(94, (high - low) * .48) * (.64 + .36 * Math.sin(Math.PI * progress));
+      const lips = [center[0] - lift, center[1] - lift * 1.04];
+      const seam = `M${a.join(' ')}L${b.join(' ')}`;
+      fold.setAttribute('d', seam +
+        `C${b[0] - lift * .68} ${b[1] - lift * .10} ${lips[0] + lift * .37} ${lips[1] - lift * .37} ${lips.join(' ')}` +
+        `C${lips[0] - lift * .48} ${lips[1] + lift * .34} ${a[0] - lift * .11} ${a[1] - lift * .66} ${a.join(' ')}Z`);
+      shadow.setAttribute('d', seam);
+      shadow.setAttribute('stroke-opacity', String(Math.min(.27, lift / 190)));
+      foldLight.setAttribute('x1', lips[0]);
+      foldLight.setAttribute('y1', lips[1]);
+      foldLight.setAttribute('x2', center[0]);
+      foldLight.setAttribute('y2', center[1]);
+    }
+
+    function revealCleanCanvas() {
+      painting.classList.add('changing');
+      painting.style.removeProperty('clip-path');
+      peel.setAttribute('hidden', '');
+      editionIndex = (editionIndex + 1) % editions.length;
+      setTimeout(showEdition, cleanCanvasHold);
+    }
+
+    function peelCanvas() {
+      if (reducedMotion.matches) {
+        revealCleanCanvas();
+        return;
+      }
+      drawPeel(0);
+      peel.removeAttribute('hidden');
+      let started;
+      function animate(now) {
+        started ??= now;
+        const time = (now - started) / peelDuration;
+        if (time >= 1 || reducedMotion.matches) {
+          revealCleanCanvas();
+          return;
+        }
+        drawPeel(time * time * (3 - 2 * time));
+        requestAnimationFrame(animate);
+      }
+      requestAnimationFrame(animate);
     }
 
     painting.addEventListener('load', () => {
@@ -64,11 +161,7 @@
           event.data?.type !== 'painting-complete' || event.data.source !== painting.src ||
           holdTimer !== undefined) return;
 
-      holdTimer = setTimeout(() => {
-        painting.classList.add('changing');
-        editionIndex = (editionIndex + 1) % editions.length;
-        setTimeout(showEdition, cleanCanvasHold);
-      }, finishedHold);
+      holdTimer = setTimeout(peelCanvas, finishedHold);
     });
 
     showEdition();
