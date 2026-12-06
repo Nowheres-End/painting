@@ -2,10 +2,11 @@
 <title id="title">The Green Hour</title>
 <desc id="desc">A Van Gogh–inspired still life of a green Nowheres End absinthe bottle, a clouded glass, a slotted spoon, and wormwood on an ochre table.</desc>
 <style>
+svg {--pace:5.94}
 .mark {fill:none;stroke-linecap:round;stroke-linejoin:round}
 @media (prefers-reduced-motion:no-preference) {
- svg:not(:target):not(:has(#still:target)) .mark {animation:paint var(--d) cubic-bezier(.3,.58,.48,1) var(--t) backwards}
- svg:not(:target):not(:has(#still:target)) .wash {animation:wash 1.3s ease-out var(--t) backwards}
+ svg:not(:target):not(:has(#still:target)) .mark {animation:paint calc(var(--d) * var(--pace)) cubic-bezier(.3,.58,.48,1) calc(var(--t) * var(--pace)) backwards}
+ svg:not(:target):not(:has(#still:target)) .wash {animation:wash calc(1.3s * var(--pace)) ease-out calc(var(--t) * var(--pace)) backwards}
 }
 @keyframes paint {from{stroke-dasharray:0 2;opacity:0} to{stroke-dasharray:1.001 2}}
 @keyframes wash {from{opacity:0}}
