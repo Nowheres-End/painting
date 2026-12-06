@@ -17,19 +17,28 @@
     return;
   }
 
-  const strokes = Array.from(svg.querySelectorAll('[data-start]'), element => {
-    const start = Number(element.dataset.start);
-    return {
-      element,
-      start,
-      end: start + Number(element.dataset.duration),
-      tips: element.localName === 'path' ? [element] : Array.from(element.children),
-    };
-  }).sort((first, second) => first.start - second.start);
+  const strokes = Array.from(svg.querySelectorAll('[data-start]'), element => ({
+    element,
+    order: Number(element.dataset.start),
+    duration: Number(element.dataset.duration),
+    tips: element.localName === 'path' ? [element] : Array.from(element.children),
+  })).sort((first, second) => first.order - second.order);
 
   if (strokes.length === 0) return;
   const playbackDuration = 5 * 60 * 1000;
-  const recordedDuration = strokes[strokes.length - 1].end;
+  const reloadWeight = 850;
+  const reloadFraction = .28;
+  let recordedDuration = 0;
+  for (const stroke of strokes) {
+    const brushWidth = stroke.tips.reduce((width, tip) =>
+      width + Number(tip.getAttribute('stroke-width')), 0);
+    const paintLoad = Math.min(74, 34 + brushWidth * .60);
+    const distance = Math.max(...stroke.tips.map(tip => tip.getTotalLength()));
+    stroke.loads = Math.max(1, Math.ceil(distance / paintLoad));
+    stroke.start = recordedDuration;
+    recordedDuration += stroke.duration + (stroke.loads - 1) * reloadWeight;
+    stroke.end = recordedDuration;
+  }
   svg.classList.add('playing');
 
   let next = 0;
@@ -57,7 +66,13 @@
 
     const stroke = strokes[next];
     if (elapsed >= stroke.start) {
-      const progress = (elapsed - stroke.start) / (stroke.end - stroke.start);
+      const position = (elapsed - stroke.start) / (stroke.end - stroke.start) * stroke.loads;
+      const load = Math.floor(position);
+      const phase = position - load;
+      const drawFraction = load + 1 < stroke.loads ? 1 - reloadFraction : 1;
+      const drawProgress = Math.min(1, phase / drawFraction);
+      const ink = drawProgress * (1.35 - .35 * drawProgress);
+      const progress = (load + ink) / stroke.loads;
       if (active !== stroke) {
         active = stroke;
         for (const tip of stroke.tips) tip.setAttribute('stroke-dasharray', '1.001 2');
@@ -66,7 +81,7 @@
       if (progress >= .015) stroke.element.setAttribute('data-drawn', '');
       for (const tip of stroke.tips) {
         const lag = Number(tip.style.getPropertyValue('--lag') || 0);
-        const offset = 1 - progress + lag * Math.sin(Math.PI * progress);
+        const offset = 1 - progress + lag * Math.sin(Math.PI * ink) / stroke.loads;
         tip.setAttribute('stroke-dashoffset', offset.toFixed(4));
       }
     }
