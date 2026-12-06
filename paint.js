@@ -30,6 +30,71 @@
     target.getAttribute('mask').slice(5, -1), target,
   ]));
 
+  function identifyPaint(stroke) {
+    const mask = stroke.element.closest('mask');
+    const target = maskTargets.get(mask?.id);
+    const painted = target || stroke.element;
+    const pigment = painted.querySelector('[data-paint-color]') || painted;
+    const ink = pigment.dataset.paintColor || pigment.getAttribute('stroke') || pigment.getAttribute('fill');
+    if (!/^#[0-9a-f]{6}$/i.test(ink) || painted.dataset.paintOrder === 'fixed') return null;
+
+    const bounds = painted.getBBox();
+    const margin = Math.max(1, Number(pigment.getAttribute('stroke-width')) / 2);
+    return {
+      layer: painted.parentElement,
+      color: ink.slice(1).match(/../g).map(channel => parseInt(channel, 16)),
+      left: bounds.x - margin,
+      right: bounds.x + bounds.width + margin,
+      top: bounds.y - margin,
+      bottom: bounds.y + bounds.height + margin,
+    };
+  }
+
+  function overlap(a, b) {
+    return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  }
+
+  function colorDistance(a, b) {
+    return a.reduce((sum, channel, index) => sum + (channel - b[index]) ** 2, 0);
+  }
+
+  function batchByColor(queue) {
+    const result = [];
+    const runLimit = 32;
+    for (let offset = 0; offset < queue.length;) {
+      const first = queue[offset];
+      if (!first.paint) {
+        result.push(first);
+        offset++;
+        continue;
+      }
+      let end = offset + 1;
+      while (end < queue.length && end - offset < runLimit &&
+             queue[end].paint?.layer === first.paint.layer) end++;
+
+      const run = queue.slice(offset, end);
+      let color = run[0].paint.color;
+      while (run.length) {
+        let next = 0;
+        let distance = colorDistance(color, run[0].paint.color);
+        for (let i = 1; i < run.length && distance > 0; i++) {
+          const candidate = run[i].paint;
+          const score = colorDistance(color, candidate.color);
+          if (score < distance && score <= 40 ** 2 &&
+              !run.slice(0, i).some(earlier => overlap(earlier.paint, candidate))) {
+            next = i;
+            distance = score;
+          }
+        }
+        const [stroke] = run.splice(next, 1);
+        result.push(stroke);
+        color = stroke.paint.color;
+      }
+      offset = end;
+    }
+    return result;
+  }
+
   function canvasScale(tip, target) {
     let matrix = toCanvas.multiply(tip.getCTM());
     if (target) matrix = toCanvas.multiply(target.getCTM()).multiply(matrix);
@@ -98,8 +163,10 @@
     stroke.finishedParts = 0;
   }
 
+  for (const stroke of strokes) stroke.paint = identifyPaint(stroke);
+  const playback = batchByColor(strokes);
   let recordedDuration = 0;
-  for (const stroke of strokes) {
+  for (const stroke of playback) {
     const mask = stroke.element.closest('mask');
     const target = maskTargets.get(mask?.id);
     const lengths = stroke.tips.map(tip => tip.getTotalLength());
@@ -172,13 +239,13 @@
     started ??= now;
     const elapsed = (now - started) * recordedDuration / playbackDuration;
 
-    while (next < strokes.length && strokes[next].end <= elapsed) finishStroke(strokes[next++]);
-    if (next === strokes.length) {
+    while (next < playback.length && playback[next].end <= elapsed) finishStroke(playback[next++]);
+    if (next === playback.length) {
       complete();
       return;
     }
 
-    const stroke = strokes[next];
+    const stroke = playback[next];
     if (elapsed >= stroke.start) {
       const position = (elapsed - stroke.start) / (stroke.end - stroke.start) * stroke.loads;
       const load = Math.floor(position);

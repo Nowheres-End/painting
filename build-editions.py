@@ -149,6 +149,7 @@ def underpaint(brush, palette):
                  for a,b in zip(colors[index],colors[next_index])]
             color='#'+''.join(f'{value:02x}' for value in rgb)
             brush.line(d,color,82+2*sin(column*.85+row*.49))
+            brush.paths[-1].set('data-paint-order','fixed')
     brush.underpaint_count=row_count*column_count
 
 
@@ -527,6 +528,7 @@ def paint_liquid(bottle, defs, slug):
 
 
 def label_lighting(defs, patch, patch_index, width, ambient):
+    patch.set('data-paint-color',patch.get('fill'))
     color=patch.get('fill').lstrip('#')
     base=tuple(int(color[i:i+2],16) for i in (0,2,4))
     reflected=tuple(int(ambient[i:i+2],16) for i in (1,3,5))
