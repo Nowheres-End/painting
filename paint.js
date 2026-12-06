@@ -28,13 +28,33 @@
   const playbackDuration = 5 * 60 * 1000;
   const reloadWeight = 850;
   const reloadFraction = .28;
+  const centimetersPerUnit = 73.7 / svg.viewBox.baseVal.width;
+  const toCanvas = svg.getCTM().inverse();
+  const maskTargets = new Map(Array.from(svg.querySelectorAll('[mask]'), target => [
+    target.getAttribute('mask').slice(5, -1), target,
+  ]));
+
+  function canvasScale(tip) {
+    const target = maskTargets.get(tip.closest('mask')?.id);
+    let matrix = toCanvas.multiply(tip.getCTM());
+    if (target) matrix = toCanvas.multiply(target.getCTM()).multiply(matrix);
+    const {a, b, c, d} = matrix;
+    // The largest stretch keeps a load within its limit through scaled masks.
+    return (Math.hypot(a + d, b - c) + Math.hypot(a - d, b + c)) / 2;
+  }
+
   let recordedDuration = 0;
   for (const stroke of strokes) {
-    const brushWidth = stroke.tips.reduce((width, tip) =>
-      width + Number(tip.getAttribute('stroke-width')), 0);
-    const paintLoad = Math.min(74, 34 + brushWidth * .60);
-    const distance = Math.max(...stroke.tips.map(tip => tip.getTotalLength()));
-    stroke.loads = Math.max(1, Math.ceil(distance / paintLoad));
+    let distance = 0;
+    let brushWidth = 0;
+    for (const tip of stroke.tips) {
+      const scale = canvasScale(tip) * centimetersPerUnit;
+      distance = Math.max(distance, tip.getTotalLength() * scale);
+      brushWidth += Number(tip.getAttribute('stroke-width')) * scale;
+    }
+    const paintLoad = Math.min(6, 1.2 + brushWidth * 1.65);
+    const minimumLengthLimit = Math.max(1, Math.floor(distance / 1.2));
+    stroke.loads = Math.max(1, Math.min(minimumLengthLimit, Math.ceil(distance / paintLoad)));
     stroke.start = recordedDuration;
     recordedDuration += stroke.duration + (stroke.loads - 1) * reloadWeight;
     stroke.end = recordedDuration;
