@@ -27,7 +27,7 @@
   const initialTime = Number.isFinite(savedTime) ? Math.min(playbackDuration, Math.max(0, savedTime)) : 0;
   const reloadWeight = 850;
   const reloadFraction = .28;
-  const maxBrushWidthCm = 1.8;
+  const maxBrushWidthCm = 1.25;
   const centimetersPerUnit = 73.7 / svg.viewBox.baseVal.width;
   const toCanvas = svg.getCTM().inverse();
   const maskTargets = new Map(Array.from(svg.querySelectorAll('[mask]'), target => [
@@ -237,11 +237,16 @@
   for (const stroke of playback) {
     const mask = stroke.element.closest('mask');
     const target = maskTargets.get(mask?.id);
-    const tips = stroke.tips.map(tip => ({
-      tip, length: tip.getTotalLength(), width: Number(tip.getAttribute('stroke-width')),
-      cmScale: canvasScale(tip, target) * centimetersPerUnit,
-      across: 0,
-    }));
+    const tips = stroke.tips.map(tip => {
+      const width = Number(tip.getAttribute('stroke-width'));
+      const fineMark = !mask && width <= 7 && stroke.element.dataset.paintOrder !== 'fixed';
+      if (fineMark) tip.setAttribute('stroke-width', (width * .8).toFixed(3));
+      return {
+        tip, length: tip.getTotalLength(), width: fineMark ? width * .8 : width,
+        cmScale: canvasScale(tip, target) * centimetersPerUnit,
+        across: 0,
+      };
+    });
     const distance = Math.max(...tips.map(tip => tip.length * tip.cmScale));
     const brushWidth = tips.reduce((sum, tip) => sum + tip.width * tip.cmScale, 0);
     const paintsLabel = target?.closest('#bottle-label');

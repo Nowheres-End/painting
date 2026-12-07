@@ -283,7 +283,7 @@ def render(study, destination):
     painting.extend([backdrop,foreground])
     painting.append(node('rect',width=WIDTH,height=HEIGHT,fill='url(#portrait-linen)',pointer_events='none'))
     root.append(painting)
-    root.append(node('script',href='paint.js?v=15'))
+    root.append(node('script',href='paint.js?v=16'))
     ET.indent(root)
     destination.write_text(ET.tostring(root,encoding='unicode')+'\n')
 
