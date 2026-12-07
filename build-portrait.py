@@ -3,6 +3,7 @@ from argparse import ArgumentParser
 from math import atan2, cos, exp, hypot, pi, sin
 from pathlib import Path
 from random import Random
+import re
 from xml.etree import ElementTree as ET
 
 import numpy as np
@@ -372,27 +373,53 @@ class BrushStudy:
             points=(a,b,c)
             for lane in range(lanes):
                 for row in range(rows):
-                    t=max(0,(row+r.uniform(-.13,.28))/rows)
-                    s=min(1,t+r.uniform(.60,1.32)/rows)
+                    t=max(0,(row+r.uniform(-.27,.42))/rows)
+                    s=min(1,t+r.uniform(.38,.85)/rows)
                     x0,y0=point(points,t)
                     x1,y1=point(points,s)
                     dx,dy=x1-x0,y1-y0
                     normal=max(1,hypot(dx,dy))
-                    shift=(lane-(lanes-1)/2)*4.4+r.uniform(-1.5,1.5)
+                    shift=(lane-(lanes-1)/2)*4.4+r.uniform(-2.65,2.65)
                     x0-=dy/normal*shift
                     y0+=dx/normal*shift
                     bend=r.uniform(-.14,.14)
                     d=(f'M{x0:.1f} {y0:.1f}q{dx*.5-dy*bend:.1f} {dy*.5+dx*bend:.1f} '
                        f'{dx:.1f} {dy:.1f}')
                     pigment=light if (lane==1 and row%3!=0) or (lane==0 and row%4==2) else shadow
-                    accents.append((d,pigment,r.uniform(2.6,6.5)))
-        self.add_accents(accents,opacity=.68)
+                    accents.append((d,pigment,r.uniform(4.5,7.3)))
+        self.add_accents(accents,opacity=.70)
 
     def add_accents(self, accents, opacity=.87):
         for path,pigment,width in accents:
+            # A fine contour gets a single loaded touch at its center rather than
+            # a drawn thread. Short facial accents and broad shadow marks stay intact.
+            if width <= 4.5:
+                path,width=self.load_contour(path,width)
             color=tuple(int(pigment[i:i+2],16) for i in (1,3,5))
             self.paths.append((path,color,width,opacity))
         self.layers.append(len(self.paths))
+
+    @staticmethod
+    def load_contour(path, width):
+        curve=re.fullmatch(r'M([\d.]+) ([\d.]+)([qQ])(-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)(.*)',path)
+        if curve is None:
+            return path,width
+        ax,ay,command,bx,by,cx,cy,tail=curve.groups()
+        ax,ay,bx,by,cx,cy=map(float,(ax,ay,bx,by,cx,cy))
+        if command=='q':
+            bx,by,cx,cy=bx+ax,by+ay,cx+ax,cy+ay
+        distance=hypot(cx-ax,cy-ay)
+        if distance<=17 and not tail:
+            return path,width
+        if distance<1:
+            return path,width
+        x=(ax+2*bx+cx)/4
+        y=(ay+2*by+cy)/4
+        half=min(6.9,max(3.5,distance*.24))
+        dx=(cx-ax)*half/distance
+        dy=(cy-ay)*half/distance
+        dab=f'M{x-dx:.1f} {y-dy:.1f}Q{x-dy*.18:.1f} {y+dx*.18:.1f} {x+dx:.1f} {y+dy:.1f}'
+        return dab,max(4.8,width*1.21)
 
     def paint(self):
         portrait = self.photo
