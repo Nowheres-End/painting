@@ -51,6 +51,31 @@ class BrushStudy:
         self.surface = Image.new('RGB', (WIDTH,HEIGHT), LINEN)
         self.composite = ImageDraw.Draw(self.surface)
         self.paths = []
+        self.layers = []
+        self.foreground = Image.new('L', (WIDTH, HEIGHT))
+        mask = ImageDraw.Draw(self.foreground)
+        # Silhouettes traced in the portrait's coordinates: keeper, table, fountain and bottles.
+        mask.polygon([(333,239),(348,211),(391,203),(420,217),(429,253),(424,278),
+                      (420,312),(436,331),(467,345),(487,375),(502,422),(509,469),
+                      (497,500),(467,527),(461,HEIGHT),(303,HEIGHT),(310,655),
+                      (253,655),(258,618),(270,608),(278,550),(288,493),(300,425),
+                      (314,371),(330,352),(344,329),(347,299),(333,287)], fill=255)
+        mask.polygon([(42,630),(43,585),(50,581),(51,550),(45,519),(53,491),(70,480),
+                      (74,451),(87,443),(94,474),(114,486),(121,512),(115,554),
+                      (127,578),(130,598),(141,593),(143,552),(148,512),(248,512),
+                      (256,550),(258,605),(282,625),(321,645),(311,HEIGHT),
+                      (16,HEIGHT),(15,655)], fill=255)
+
+    def backdrop(self):
+        # Extend the adjacent curtain and cabinet tones behind the foreground silhouettes.
+        source = np.asarray(self.photo)
+        columns = np.arange(WIDTH)
+        curtain = source[:, np.clip(510 + (510 - columns) % 23, 0, WIDTH - 1)]
+        cabinet = source[:, 116 + columns % 140]
+        blend = np.clip((columns - 245) / 92, 0, 1)[None, :, None]
+        backing = Image.fromarray(np.uint8(cabinet * (1 - blend) + curtain * blend))
+        backing = backing.filter(ImageFilter.GaussianBlur(16))
+        return Image.composite(backing, self.photo, self.foreground.filter(ImageFilter.MaxFilter(31)).filter(ImageFilter.GaussianBlur(5)))
 
     @staticmethod
     def sample(field, x, y):
@@ -115,7 +140,7 @@ class BrushStudy:
             half=width/2
             self.composite.ellipse((xx-half,yy-half,xx+half,yy+half),fill=color)
 
-    def layer(self, radius, count, spacing, region=(0, 0, WIDTH, HEIGHT)):
+    def layer(self, radius, count, spacing, region=(0, 0, WIDTH, HEIGHT), foreground=False):
         blur = radius*.40
         field = np.asarray(self.photo.filter(ImageFilter.GaussianBlur(blur)),dtype=np.int16)
         gray = field[:,:,0]*.22 + field[:,:,1]*.66 + field[:,:,2]*.12
@@ -128,6 +153,8 @@ class BrushStudy:
             for x0 in range(left,right,spacing):
                 x = min(right-1,x0+r.randrange(spacing))
                 y = min(bottom-1,y0+r.randrange(spacing))
+                if foreground and not self.foreground.getpixel((x, y)):
+                    continue
                 score = (error[y,x] + r.uniform(0,8))*self.subject(x,y)
                 choices.append((score,x,y))
         chosen=sorted(choices,reverse=True)[:count]
@@ -136,8 +163,11 @@ class BrushStudy:
         chosen.sort(key=lambda item:(item[2]//76, item[1]//80, -item[0]))
         for _,x,y in chosen:
             self.mark(x,y,radius,field,gray)
+        self.layers.append(len(self.paths))
 
     def paint(self):
+        portrait = self.photo
+        self.photo = self.backdrop()
         source=np.asarray(self.photo.filter(ImageFilter.GaussianBlur(14)),dtype=np.int16)
         gray=source[:,:,0]*.22+source[:,:,1]*.66+source[:,:,2]*.12
         grid=[(column*(WIDTH-1)/12,row*(HEIGHT-1)/23)
@@ -147,11 +177,16 @@ class BrushStudy:
         mixes=[tuple(map(int,color)) for color in palette]
         for i in palette_walk(mixes,13,key=value):
             self.mark(*grid[i],27,source,gray,True,mix=mixes[i])
-        for radius,count,spacing in [(16,510,23),(9,770,14),(5,830,9),(2.8,530,5)]:
+        self.layers.append(len(self.paths))
+        for radius,count,spacing in [(16,510,23),(9,550,14),(5,470,9)]:
             self.layer(radius,count,spacing)
+        self.foreground_start = len(self.paths)
+        self.photo = portrait
+        for radius,count,spacing in [(16,240,19),(9,270,13),(5,270,9),(2.8,330,5)]:
+            self.layer(radius,count,spacing,foreground=True)
         for region,count in [((324,173,464,357),276),((352,459,474,558),72),
                              ((39,429,121,662),89),((133,509,263,666),111)]:
-            self.layer(2.05,count,3,region)
+            self.layer(2.05,count,3,region,foreground=True)
         assert len(self.paths)==3500
 
 
@@ -176,8 +211,10 @@ def render(study, destination):
     painting=node('g',clip_path='url(#portrait-edge)')
     painting.append(node('rect',width=WIDTH,height=HEIGHT,fill='#c4ad83'))
     elapsed=0
-    layers=(312,822,1592,2422,2952,3500)
+    layers=study.layers
     stage=0
+    backdrop=node('g',aria_label='Background')
+    foreground=node('g',aria_label='Foreground overpainting')
     for index,(d,pigment,width,opacity) in enumerate(study.paths):
         if index==layers[stage]:
             stage+=1
@@ -187,8 +224,9 @@ def render(study, destination):
                   pathLength=1,data_start=elapsed,data_duration=duration,data_paint_stage=stage,**{'class':'mark'})
         if index<312:
             path.set('data-paint-order','fixed')
-        painting.append(path)
+        (backdrop if index<study.foreground_start else foreground).append(path)
         elapsed+=duration
+    painting.extend([backdrop,foreground])
     painting.append(node('rect',width=WIDTH,height=HEIGHT,fill='url(#portrait-linen)',pointer_events='none'))
     root.append(painting)
     root.append(node('script',href='paint.js?v=15'))
