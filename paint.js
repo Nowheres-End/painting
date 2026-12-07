@@ -115,7 +115,7 @@
     return (Math.hypot(a + d, b - c) + Math.hypot(a - d, b + c)) / 2;
   }
 
-  function makePart({tip, length, width, across, cmScale, lift = 0, pigmentLoad = 1}, count, index, seed, trimScale) {
+  function makePart({tip, length, width, across, cmScale, lift = 0, pigmentLoad = 1, film = 1}, count, index, seed, trimScale) {
     const step = length / count;
     const phase = seed * .014 + index * 2.399 + across * .27;
     const boundary = i => i === 0 || i === count ? i * step :
@@ -166,9 +166,9 @@
     part.removeAttribute('data-duration');
     part.setAttribute('d', points.join(''));
     part.setAttribute('stroke-width', width.toFixed(3));
-    if (pigmentLoad < 1) {
+    if (pigmentLoad * film < 1) {
       const opacity = Number(tip.getAttribute('opacity') ?? 1);
-      part.setAttribute('opacity', (opacity * pigmentLoad).toFixed(3));
+      part.setAttribute('opacity', (opacity * pigmentLoad * film).toFixed(3));
     }
     part.style.strokeLinecap = trimScale < .12 ? 'square' : 'butt';
     return part;
@@ -200,15 +200,23 @@
 
   function bristleTips(tip, trimScale) {
     if (trimScale < .07 || tip.width < 3 || tip.length < 12) return [tip];
-    // Keep a loaded middle in contact longest while the two shoulders lift unevenly.
+    // Vary pigment between neighboring bundles within one serial brush load.
+    // The loaded ridge holds color while the thinner shoulders let prior paint show through.
     const lift = Math.min(tip.length * .075, tip.width * .76, 3.4);
-    return [
-      { ...tip, width: tip.width * .235, across: tip.across - tip.width * .334,
-        lift: lift * .56, pigmentLoad: .74 },
-      { ...tip, width: tip.width * .53, lift: 0 },
-      { ...tip, width: tip.width * .235, across: tip.across + tip.width * .334,
-        lift, pigmentLoad: .87 },
-    ];
+    const lanes = tip.film < 1 ? [
+      [-.402, .176, .85, .58],
+      [-.234, .172, .39, .83],
+      [-.012, .294, 0, 1],
+      [.216, .182, .46, .71],
+      [.399, .176, 1, .65],
+    ] : [[-.334,.235,.56,.74],[0,.53,0,1],[.334,.235,1,.87]];
+    return lanes.map(([offset, fraction, taper, pigmentLoad]) => ({
+      ...tip,
+      width: tip.width * fraction,
+      across: tip.across + tip.width * offset,
+      lift: lift * taper,
+      pigmentLoad,
+    }));
   }
 
   function separatePaintLoads(stroke, lanes, lengthLoads, trimScale) {
@@ -243,6 +251,9 @@
   for (const stroke of playback) {
     const mask = stroke.element.closest('mask');
     const target = maskTargets.get(mask?.id);
+    const opaqueBase = mask || stroke.element.dataset.paintOrder === 'fixed' ||
+      stroke.element.dataset.paintFilm === 'solid';
+    const film = opaqueBase ? 1 : .86 + .10 * Math.sin(stroke.order * .012) ** 2;
     const tips = stroke.tips.map(tip => {
       const width = Number(tip.getAttribute('stroke-width'));
       const fineMark = !mask && width <= 7 && stroke.element.dataset.paintOrder !== 'fixed';
@@ -251,6 +262,7 @@
         tip, length: tip.getTotalLength(), width: fineMark ? width * .8 : width,
         cmScale: canvasScale(tip, target) * centimetersPerUnit,
         across: 0,
+        film,
       };
     });
     const distance = Math.max(...tips.map(tip => tip.length * tip.cmScale));
@@ -275,7 +287,13 @@
     } else if (shapedHighlight) {
       separatePaintLoads(stroke, lanes, 1, .075);
     } else {
-      for (const {tip} of tips) tip.style.strokeLinecap = 'butt';
+      for (const {tip} of tips) {
+        tip.style.strokeLinecap = 'butt';
+        if (film < 1) {
+          const opacity = Number(tip.getAttribute('opacity') ?? 1);
+          tip.setAttribute('opacity', (opacity * film).toFixed(3));
+        }
+      }
     }
     stroke.start = recordedDuration;
     recordedDuration += stroke.duration + (scheduledLoads - 1) * reloadWeight +

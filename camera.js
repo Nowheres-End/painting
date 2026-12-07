@@ -318,13 +318,14 @@ function newStroke(now) {
       across: (i - (lanes - 1) / 2) * spacing,
       lag: .075 * (.5 + .5 * Math.sin(i * 1.7 + sequence)),
       reach: .90 + .10 * (.5 + .5 * Math.cos(i * 2.3 + sequence)),
+      opacity: (firstCoat ? .87 : .74) - .095 * Math.abs(i - (lanes - 1) / 2),
+      grain: sequence * .67 + i * 1.73,
       color: brushColor(r, g, b, [-9, 8, 2, 13, -4][i], mix ? 0 : 6 * Math.sin(sequence * .63)),
     })),
   };
 }
 
 function paintTo(stroke, progress) {
-  brush.globalAlpha = .87;
   for (const lane of stroke.lanes) {
     const from = Math.min(lane.reach, Math.max(0, (stroke.progress - lane.lag) / (1 - lane.lag)));
     const to = Math.min(lane.reach, Math.max(0, (progress - lane.lag) / (1 - lane.lag)));
@@ -349,12 +350,20 @@ function paintTo(stroke, progress) {
     }
     steps.push(to);
     brush.fillStyle = lane.color;
-    brush.beginPath();
-    brush.moveTo(...coordinate(from, -1));
-    for (let j = 1; j < steps.length; j++) brush.lineTo(...coordinate(steps[j], -1));
-    for (let j = steps.length - 1; j >= 0; j--) brush.lineTo(...coordinate(steps[j], 1));
-    brush.closePath();
-    brush.fill();
+    for (let j = 1; j < steps.length; j++) {
+      const start = steps[j - 1];
+      const end = steps[j];
+      const band = Math.floor(((start + end) / 2) * segments);
+      const dry = .85 + .15 * Math.sin(lane.grain + band * 2.17) ** 2;
+      brush.globalAlpha = lane.opacity * dry;
+      brush.beginPath();
+      brush.moveTo(...coordinate(start, -1));
+      brush.lineTo(...coordinate(end, -1));
+      brush.lineTo(...coordinate(end, 1));
+      brush.lineTo(...coordinate(start, 1));
+      brush.closePath();
+      brush.fill();
+    }
   }
   brush.globalAlpha = 1;
   stroke.progress = progress;

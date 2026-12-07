@@ -648,6 +648,7 @@ class BrushStudy:
         self.layer(2.4,170,4,(62,276,266,512))
         self.paint_lamplight()
         self.finish_room()
+        self.touchup_start = len(self.paths)
         self.touch_up_exposed_linen()
         self.foreground_start = len(self.paths)
         self.photo = portrait
@@ -709,12 +710,14 @@ def render(study, destination):
                   pathLength=1,data_start=elapsed,data_duration=duration,data_paint_stage=stage,**{'class':'mark'})
         if index<study.ground_end:
             path.set('data-paint-order','fixed')
+        if study.touchup_start <= index < study.foreground_start:
+            path.set('data-paint-film','solid')
         (backdrop if index<study.foreground_start else foreground).append(path)
         elapsed+=duration
     painting.extend([backdrop,foreground])
     painting.append(node('rect',width=WIDTH,height=HEIGHT,fill='url(#portrait-linen)',pointer_events='none'))
     root.append(painting)
-    root.append(node('script',href='paint.js?v=18'))
+    root.append(node('script',href='paint.js?v=19'))
     ET.indent(root)
     destination.write_text(ET.tostring(root,encoding='unicode')+'\n')
 
