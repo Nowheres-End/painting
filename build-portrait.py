@@ -16,7 +16,7 @@ WIDTH, HEIGHT = 540, 960
 GROUND_COLUMNS, GROUND_ROWS = 16, 80
 GROUND_ROWS_PER_BLOCK = 8
 GROUND_COLUMNS_PER_BLOCK = 4
-PORTRAIT_STROKES = 5791
+PORTRAIT_STROKES = 5833
 SVG = 'http://www.w3.org/2000/svg'
 ET.register_namespace('', SVG)
 LINEN = (196, 173, 131)
@@ -232,6 +232,30 @@ class BrushStudy:
             nearby = np.asarray(Image.fromarray(bare).filter(ImageFilter.BoxBlur(5)))
             y, x = np.unravel_index(np.argmax(nearby.astype(int) + bare.astype(int)), bare.shape)
             self.mark(x0 + x, y0 + y, 7, field, gray, coarse=True)
+
+    def recover_turning_planes(self):
+        # Cool cuts in the fountain separate solid glass, refraction, and light.
+        marks=[
+            ('M59 512q4 4 7 10','#938278',5.3),('M69 515q3 5 1 9','#a88d75',5.1),
+            ('M88 510q0 6 -3 11','#856d73',4.8),('M99 515q2 8 -3 14','#aa886e',5.1),
+            ('M60 534q4 9 6 13','#a68471',5.4),('M77 534q4 4 3 9','#b49b81',5.1),
+            ('M91 544q-4 7 -1 14','#8e7974',5.8),('M67 552q5 6 9 9','#a28575',4.8),
+            ('M84 567q-3 7 -1 13','#8a7370',5.9),('M73 572q5 6 9 7','#b79a7a',4.7),
+            ('M95 560q4 -5 4 -9','#b9916c',4.7),('M65 549q1 4 5 7','#f3cb91',3.7),
+            ('M84 524q5 -2 7 -5','#ffe0aa',3.5),('M85 549q4 -3 5 -8','#e6be8c',4),
+            ('M73 596q1 5 4 8','#877071',5),('M81 608q3 6 4 9','#a08377',4.7),
+            ('M66 628q9 4 15 4','#8c6253',5.8),('M84 628q10 1 16 -3','#f2c98c',3.7),
+        ]
+        # Break the trousers' repeating columns with lateral shifts at the knees.
+        for x,y,side in [(335,710,1),(350,746,1),(352,783,1),(363,814,1),
+                         (417,694,-1),(425,737,-1),(414,777,-1),(421,825,-1)]:
+            for j in range(3):
+                q=x+j*5*side
+                yy=y+j*3
+                dx=side*(12+j*2)
+                marks.append((f'M{q} {yy}q{dx*.46:.1f} 6 {dx} 11',
+                              ('#283652','#3d4b6a','#53607d')[j],5.8-j*.50))
+        self.add_accents(marks,opacity=.77)
 
     def finish_focal_planes(self):
         # Reserve the clearest light-to-dark transitions for the sitter and the glass.
@@ -614,6 +638,7 @@ class BrushStudy:
         for region,count in [((365,254,420,318),113),((397,480,448,527),75),
                              ((48,486,112,632),76),((138,518,256,645),87)]:
             self.layer(1.85,count,2,region,foreground=True)
+        self.recover_turning_planes()
         self.finish_focal_planes()
         assert len(self.paths)==PORTRAIT_STROKES
 

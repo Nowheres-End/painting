@@ -100,10 +100,14 @@ def hibiscus(b, x, y, size, turn, tilt, opacity):
     # Build each petal from a shadow stroke, a broad middle, and a lit curl.
     for petal in range(5):
         angle=petal*2*pi/5+turn
-        dx,dy=size*cos(angle),size*tilt*sin(angle)
-        for shift,color,width,reach in [(-.31,'#7e2e43',.39,.87),
-                                        (.03,'#cb4159',.42,1),
-                                        (.31,'#f27c72',.17,.89)]:
+        scale=(1.02,.85,1.12,.78,.94)[petal]
+        dx,dy=size*cos(angle)*scale,size*tilt*sin(angle)*scale
+        lit=(1-sin(angle))*.5
+        core='#d94e5d' if lit>.57 else '#a73752'
+        edge='#ff9a7d' if lit>.72 else '#bf5263' if lit>.29 else '#8e3b56'
+        for shift,color,width,reach in [(-.31,'#652b48',.40,.9),
+                                        (.03,core,.44,1),
+                                        (.31,edge,.18,.89)]:
             bend_x=dx*.48-dy*shift
             bend_y=dy*.49+dx*shift
             tip_x=(dx-dy*shift*.7)*reach
@@ -500,6 +504,10 @@ def landscape_hatching(slug, brush):
                 lambda x,y: .41*sin((x-250)/211)+(y-800)/1250,(10,37))
         passage(51,(270,130,466,276),['#d68b74','#e9a870','#f8c47e'],
                 air,(7,19),(1.9,3.5))
+        passage(43,(247,374,519,472),['#614f77','#84648a','#a16d83','#c18b86'],
+                lambda x,y:-.4+.57*sin(x/126+y/129),(10,29),(3.2,6.4))
+        passage(37,(0,461,321,571),['#5a496e','#795577','#a1697b','#bd7f79'],
+                lambda x,y:.32*cos(x/64-y/122),(12,31),(3.0,6.3))
         # Short, offset strokes restore the sun's solid body against the moving halo.
         for row in range(12):
             y=172+row*5.4
@@ -514,12 +522,17 @@ def landscape_hatching(slug, brush):
 
 
 
-def contact_shadows(b, centers, color):
-    for x, y, radius in centers:
+def contact_shadows(b, centers, color, reflected):
+    # Tight, deep contact with the table opens into cooler, lower-contrast paint.
+    for x,y,radius in centers:
         for i in range(6):
-            reach = radius * (1 - abs(i - 2) * .09)
-            b.line(f'M{x-reach:.1f} {y+i*2:.1f}Q{x} {y+13+i*2:.1f} {x+reach:.1f} {y+i*2-2:.1f}',
-                   color, 4.5, .42)
+            spread=radius*(.41+.105*i)
+            lateral=radius*.24*i/5
+            start=x-spread*.64+lateral
+            end=x+spread+lateral
+            level=y+1.85*i
+            b.line(f'M{start:.1f} {level:.1f}Q{x+lateral:.1f} {level+4+i*1.65:.1f} {end:.1f} {level-3:.1f}',
+                   color if i<4 else reflected,5.1-i*.28,.73-i*.075)
 
 
 def bristle_masks(defs, paths):
@@ -800,7 +813,7 @@ def paint_liquid(bottle, defs, slug):
     glint.set('opacity','.90' if slug=='chloris-verte' else '.78')
 
 
-def label_lighting(defs, patch, patch_index, width, ambient):
+def label_lighting(defs, patch, patch_index, width, ambient, slug):
     patch.set('data-paint-color',patch.get('fill'))
     color=patch.get('fill').lstrip('#')
     base=tuple(int(color[i:i+2],16) for i in (0,2,4))
@@ -809,8 +822,11 @@ def label_lighting(defs, patch, patch_index, width, ambient):
     identity=f'label-light-{patch_index}'
     gradient=element('linearGradient',id=identity,gradientUnits='userSpaceOnUse',
                      x1=-shift,y1=0,x2=width-shift,y2=0)
-    for offset,multiplier,mix in [(0,.65,.15),(.18,.89,.08),(.36,1.08,.035),
-                                  (.64,.94,.06),(.86,.78,.12),(1,.62,.16)]:
+    lit_center={'chloris-verte':.32,'boheme-bleue':.24,'crimson':.42,'detour':.66}[slug]
+    for offset in (0,.15,.29,.43,.58,.72,.86,1):
+        falloff=max(0,1-abs(offset-lit_center)/.71)
+        multiplier=.67+.38*falloff
+        mix=.058+.27*(1-falloff)**1.4
         rgb=[max(0,min(255,round(multiplier*(a*(1-mix)+b*mix)))) for a,b in zip(base,reflected)]
         gradient.append(element('stop',offset=offset,stop_color='#'+''.join(f'{value:02x}' for value in rgb)))
     defs.append(gradient)
@@ -822,7 +838,7 @@ def directional_light(bottle, glass):
         ('M150 356', 'M149 357Q132 370 126 389', '#fff0c6', 4.6, .96),
         ('M227 345', 'M231 353Q257 382 263 419L268 495', '#749284', 2.3, .32),
         ('M123 694', 'M126 699Q138 716 161 720', '#ebdcc0', 3, .84),
-        ('M174 225', 'M173 235L175 282', '#e9efcf', 3.4, .91),
+        ('M174 225', 'M173 238Q174 247 174 259', '#e9efcf', 3.1, .83),
         ('M211 222', 'M212 237L211 307', '#8ba79b', 1.75, .40),
         ('M119.4 573.6', 'M138 425Q148 421 163 421', '#f2e3b6', 2.8, .80),
         ('M203.9 725.4', 'M125 690L129 700', '#f1e0bd', 2.0, .88),
@@ -831,8 +847,8 @@ def directional_light(bottle, glass):
         ('M373 653', 'M373 661Q377 700 369 725M322 758Q342 769 364 769', '#e0d5a6', 2.2, .68),
         ('M304 509Q376 478', 'M307 509Q322 502 349 498', '#fff1c9', 4.1, .99),
         ('M306 557', 'M311 557Q342 547 391 548', '#ece4b5', 2.8, .80),
-        ('M311 519', 'M315 529Q325 569 338 600', '#fce9b7', 3.8, .88),
-        ('M452 516', 'M448 530Q432 605 408 637', '#91aa92', 2.1, .39),
+        ('M311 519', 'M317 538Q321 553 326 566', '#fce9b7', 3.2, .83),
+        ('M452 516', 'M437 563Q430 581 424 592', '#91aa92', 2.1, .27),
         ('M433 532', 'M432 539Q428 562 424 576', '#a7b49b', 1.7, .48),
         ('M292 522', 'M293 523L329 512', '#fff1c2', 3.2, .96),
         ('M302 527', 'M345 515Q377 507 406 502', '#b9b18d', 1.9, .54),
@@ -877,7 +893,7 @@ def paint_label(bottle, defs, slug, label, ambient):
         start=timeline[cursor][0]
         durations=[duration for _,duration in timeline[cursor:cursor+count]]
         mask=label_path_mask(defs,box,index,start,durations)
-        label_lighting(defs,patch,index,width,ambient)
+        label_lighting(defs,patch,index,width,ambient,slug)
         brush=element('g',mask=f'url(#{mask})')
         brush.append(patch)
         art.append(brush)
@@ -1040,10 +1056,10 @@ def scene(source, slug, config):
     brush=Brush(seed)
     background(brush)
     floor_finishes = {
-        'chloris-verte': ([(183,749,91),(378,788,65)], '#343f36', ['#87906a','#99a078']),
-        'boheme-bleue': ([(336,708,75),(115,779,70)], '#273a53', ['#648498','#81929a']),
-        'crimson': ([(166,766,102),(412,795,61)], '#493040', ['#a06c71','#876372']),
-        'detour': ([(135,778,90),(358,790,66)], '#715044', ['#be926d','#c69d73']),
+        'chloris-verte': ([(183,749,91),(378,788,65)], '#283f48', ['#87906a','#99a078']),
+        'boheme-bleue': ([(336,708,75),(115,779,70)], '#242947', ['#648498','#81929a']),
+        'crimson': ([(166,766,102),(412,795,61)], '#422940', ['#a06c71','#876372']),
+        'detour': ([(135,778,90),(358,790,66)], '#5e4054', ['#be926d','#c69d73']),
     }
     centers, shadow, highlights = floor_finishes[slug]
     durations = [d for t,d in schedule if t<first_detail]
@@ -1061,7 +1077,7 @@ def scene(source, slug, config):
     added_strokes=len(brush.paths)-before_hatching
     durations=(scale_times([410]*patch_count,patch_time) +
                scale_times(detail_durations+[410]*added_strokes,first_detail-patch_time))
-    contact_shadows(brush,centers,shadow)
+    contact_shadows(brush,centers,shadow,highlights[0])
     paths = fit_marks(brush,durations,0,first_detail,(0,0,0,0),highlights)
     bristle_masks(defs,paths)
     backdrop.extend(paths)
