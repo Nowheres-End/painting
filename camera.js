@@ -1,11 +1,6 @@
 const canvas = document.querySelector('#canvas');
 const video = document.querySelector('#source');
-const startButton = document.querySelector('#start');
-const cameraChoice = document.querySelector('#camera-choice');
-const specificCameras = document.querySelector('#specific-cameras');
-const stopButton = document.querySelector('#stop');
 const status = document.querySelector('#status');
-const viewport = document.querySelector('main');
 const brush = canvas.getContext('2d', { alpha: false });
 const sample = document.createElement('canvas');
 sample.width = 108;
@@ -28,9 +23,7 @@ for (const tier of tiers) {
 }
 
 let stream;
-let cameraDevices = [];
 let requestId = 0;
-let opening = false;
 let animation;
 let pixels;
 let paintedStroke;
@@ -40,28 +33,15 @@ let coarseIndex = 0;
 let sampledAt = -Infinity;
 let lastSceneReset = -Infinity;
 let mirror = false;
-let controlsTimer;
 
 function fillLinen() {
   brush.fillStyle = linen;
   brush.fillRect(0, 0, width, height);
 }
 
-function showControls() {
-  clearTimeout(controlsTimer);
-  document.body.classList.remove('controls-hidden');
-  if (stream && !opening) {
-    controlsTimer = setTimeout(() => document.body.classList.add('controls-hidden'), 3000);
-  }
-}
-
-function setControls(message) {
-  startButton.hidden = Boolean(stream);
-  startButton.disabled = opening;
-  cameraChoice.disabled = opening;
-  stopButton.hidden = !stream;
+function showStatus(message = '') {
   status.textContent = message;
-  showControls();
+  status.hidden = !message;
 }
 
 function pixelIndex(x, y) {
@@ -337,11 +317,10 @@ function releaseCamera() {
   paintedStroke = undefined;
 }
 
-function stopCamera(message = 'Camera stopped. Start it again to paint a new view.') {
+function stopCamera(message) {
   requestId++;
-  opening = false;
   releaseCamera();
-  setControls(message);
+  showStatus(message);
 }
 
 function cameraMessage(error) {
@@ -354,36 +333,22 @@ function cameraMessage(error) {
   return 'The camera could not start. Check whether another app is using it and try again.';
 }
 
-function listCameras(devices) {
-  const selected = cameraChoice.value;
-  cameraDevices = devices.filter(device => device.kind === 'videoinput' && device.deviceId);
-  specificCameras.replaceChildren(...cameraDevices.map((device, index) => {
-    const option = document.createElement('option');
-    option.value = 'device:' + device.deviceId;
-    option.textContent = device.label || `Camera ${index + 1}`;
-    return option;
-  }));
-  specificCameras.hidden = cameraDevices.length === 0;
-  if ([...cameraChoice.options].some(option => option.value === selected)) {
-    cameraChoice.value = selected;
-  }
-}
+const cameraParams = new URLSearchParams(location.search);
+const facingMode = cameraParams.get('camera') === 'user' ? 'user' : 'environment';
+const deviceId = cameraParams.get('device');
 
-async function startCamera(selection) {
-  if (opening) return;
+async function startCamera() {
   if (!navigator.mediaDevices?.getUserMedia) {
-    setControls('Camera access requires a supported browser and a secure connection.');
+    showStatus('Camera access requires a supported browser and a secure connection.');
     return;
   }
 
   const id = ++requestId;
-  opening = true;
   releaseCamera();
-  setControls('Waiting for camera access…');
+  showStatus();
 
   try {
-    const deviceId = selection.startsWith('device:') ? selection.slice(7) : null;
-    const input = deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: selection } };
+    const input = deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: facingMode } };
     const access = await navigator.mediaDevices.getUserMedia({
       audio: false,
       video: { ...input, width: { ideal: 960 }, height: { ideal: 1280 } },
@@ -397,10 +362,9 @@ async function startCamera(selection) {
     stream = access;
     const track = access.getVideoTracks()[0];
     const facing = track.getSettings().facingMode;
-    const name = cameraDevices.find(device => device.deviceId === deviceId)?.label || track.label;
-    mirror = facing ? facing === 'user' : selection === 'user' || /front|selfie|facetime/i.test(name);
+    mirror = facing ? facing === 'user' : /front|selfie|facetime/i.test(track.label) || (!deviceId && facingMode === 'user');
     track.addEventListener('ended', () => {
-      if (stream === access) stopCamera('The camera disconnected. Start it again to continue.');
+      if (stream === access) stopCamera('The camera disconnected. Reload the page to continue.');
     }, { once: true });
     video.srcObject = access;
     await video.play();
@@ -417,25 +381,14 @@ async function startCamera(selection) {
     }
     fillLinen();
     animation = requestAnimationFrame(animate);
-    opening = false;
-    setControls('Painting live. The camera feed stays on this device.');
-    navigator.mediaDevices.enumerateDevices?.().then(devices => {
-      if (id !== requestId) return;
-      listCameras(devices);
-    }).catch(() => {});
   } catch (error) {
     if (id === requestId) stopCamera(cameraMessage(error));
   }
 }
 
 fillLinen();
-viewport.addEventListener('click', showControls);
-window.addEventListener('keydown', event => {
-  if (event.key === 'Escape') showControls();
-});
-startButton.addEventListener('click', () => startCamera(cameraChoice.value));
-cameraChoice.addEventListener('change', () => {
-  if (stream) startCamera(cameraChoice.value);
-});
-stopButton.addEventListener('click', () => stopCamera());
+startCamera();
 window.addEventListener('pagehide', () => stopCamera());
+window.addEventListener('pageshow', event => {
+  if (event.persisted) startCamera();
+});

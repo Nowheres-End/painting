@@ -8,29 +8,6 @@
   <style>
     :root { color-scheme: dark; background: #211e1a; color: #f4e8cf; }
     body { margin: 0; overflow: hidden; font-family: Georgia, serif; }
-    header {
-      position: fixed; z-index: 1; inset: 0 0 auto;
-      display: flex; align-items: center; justify-content: space-between;
-      gap: .65rem 1rem; flex-wrap: wrap;
-      padding: calc(.7rem + env(safe-area-inset-top)) 1rem .85rem;
-      background: linear-gradient(#211e1af2, #211e1aa8 78%, transparent);
-    }
-    .controls-hidden header:not(:focus-within) {
-      opacity: 0;
-      pointer-events: none;
-    }
-    h1 { margin: 0; font-weight: normal; font-size: clamp(1.12rem, 4vw, 1.55rem); }
-    nav { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
-    a, button, select, label { color: inherit; font: 500 .84rem system-ui, sans-serif; }
-    a { padding: .55rem .25rem; text-underline-offset: .2em; }
-    button, select {
-      background: #40382a; border: 1px solid #887653; border-radius: .3rem;
-      padding: .53rem .7rem; cursor: pointer;
-    }
-    button:disabled, select:disabled { opacity: .6; cursor: wait; }
-    .camera-choice { display: flex; align-items: center; gap: .4rem; }
-    select { max-width: min(15rem, 64vw); }
-    :focus-visible { outline: 2px solid #f2d68f; outline-offset: 3px; }
     main {
       position: fixed; inset: 0; display: grid; place-items: center;
     }
@@ -55,30 +32,11 @@
       text-align: center; color: #dfd2b6; font: .8rem system-ui, sans-serif;
       pointer-events: none;
     }
-    .controls-hidden #status { opacity: 0; }
+
   </style>
-  <script type="module" src="camera.js?v=6"></script>
+  <script type="module" src="camera.js?v=7"></script>
 </head>
 <body>
-  <header>
-    <h1>Live Camera Painting</h1>
-    <nav aria-label="Camera controls">
-      <a href="./">Bottle gallery</a>
-      <div class="camera-choice">
-        <label for="camera-choice">Camera</label>
-        <select id="camera-choice">
-          <optgroup label="Camera position">
-            <option value="environment">Rear camera</option>
-            <option value="user">Front camera · Selfie</option>
-          </optgroup>
-          <optgroup id="specific-cameras" label="Available devices" hidden></optgroup>
-        </select>
-      </div>
-      <button id="start" type="button">Start camera</button>
-
-      <button id="stop" type="button" hidden>Stop camera</button>
-    </nav>
-  </header>
   <main>
     <div class="surface">
       <canvas id="canvas" width="540" height="960" role="img"
@@ -86,7 +44,7 @@
     </div>
   </main>
   <video id="source" autoplay muted playsinline aria-hidden="true"></video>
-  <p id="status" role="status" aria-live="polite">Start the camera to paint what it sees.</p>
+  <p id="status" role="status" aria-live="polite" hidden></p>
   <noscript><p>Enable JavaScript to paint from your camera.</p></noscript>
 </body>
 </html>
