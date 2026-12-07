@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#343943">
+  <meta name="theme-color" content="#c4ad83">
   <title>The Absinthe Keeper</title>
   <style>
-    html { background: #343943; overscroll-behavior-y: none; }
+    html { background: #c4ad83; overscroll-behavior-y: none; }
     body { margin: 0; }
     iframe {
       display: block;
@@ -21,7 +21,8 @@
       position: relative;
       overflow: hidden;
       background:
-        var(--primed-ground, #343943);
+        repeating-linear-gradient(0deg, #1a232d12 0 1px, transparent 1px 4px),
+        repeating-linear-gradient(90deg, #e2c78818 0 1px, transparent 1px 4px);
     }
     .peel {
       position: absolute;
@@ -60,19 +61,18 @@
     </svg>
     <div id="canvas-gesture" aria-hidden="true"></div>
     <noscript>
-      <iframe src="absinthe-keeper.svg?v=68#still" title="The Absinthe Keeper" tabindex="-1"></iframe>
+      <iframe src="absinthe-keeper.svg?v=69#still" title="The Absinthe Keeper" tabindex="-1"></iframe>
     </noscript>
   </main>
   <script>
     const editions = [
-      ['absinthe-keeper', 'The Absinthe Keeper', '#343943'],
-      ['chloris-verte', 'The Green Hour · Chloris Verte', '#33483f'],
-      ['boheme-bleue', 'The Blue Harbor · Bohème Bleue', '#33475e'],
-      ['crimson', 'The Crimson Garden · Crimson', '#503944'],
-      ['detour', 'The Long Road · Detour', '#645047'],
+      ['absinthe-keeper', 'The Absinthe Keeper'],
+      ['chloris-verte', 'The Green Hour · Chloris Verte'],
+      ['boheme-bleue', 'The Blue Harbor · Bohème Bleue'],
+      ['crimson', 'The Crimson Garden · Crimson'],
+      ['detour', 'The Long Road · Detour'],
     ];
     const painting = document.getElementById('painting');
-    const stage = painting.parentElement;
     const gesture = document.getElementById('canvas-gesture');
     const requested = new URLSearchParams(location.search).get('variety');
     const finishedHold = 3 * 60 * 1000;
@@ -93,15 +93,10 @@
     let unpeelOnLoad = false;
     let swipe;
 
-    function showGround(index) {
-      stage.style.setProperty('--primed-ground', editions[index][2]);
-    }
-
     function showEdition(unpeel = false) {
-      showGround(editionIndex);
       const [slug, title] = editions[editionIndex];
       const {elapsed} = canvases[editionIndex];
-      const source = new URL(slug + '.svg?v=68', document.baseURI);
+      const source = new URL(slug + '.svg?v=69', document.baseURI);
       if (elapsed > 0) source.searchParams.set('elapsed', elapsed.toFixed(3));
       if (unpeel) source.searchParams.set('wait', '1');
       holdTimer = undefined;
@@ -155,7 +150,6 @@
       painting.classList.add('changing');
       hideFold();
       editionIndex = destination;
-      showGround(destination);
       if (automatic && canvases[destination].finished) {
         canvases[destination] = { elapsed: 0, finished: false, holdRemaining: finishedHold };
       }

@@ -9,10 +9,10 @@ const readings = sample.getContext('2d', { willReadFrequently: true });
 const width = canvas.width;
 const height = canvas.height;
 const frameInterval = 120;
-const ground = getComputedStyle(canvas).getPropertyValue('--primed-ground').trim();
+const ground = getComputedStyle(canvas).getPropertyValue('--canvas-ground').trim();
 const maxBrushDiameter = width * 1.25 / 36 * .94;
 const tiers = [
-  { columns: 22, rows: 34, length: 53, diameter: 26, weight: 1.2 },
+  { columns: 22, rows: 34, length: 58, diameter: 26, weight: 1.2 },
   { columns: 17, rows: 30, length: 45, diameter: 32, weight: 1 },
   { columns: 31, rows: 55, length: 25, diameter: 11, weight: .82 },
 ];
@@ -318,7 +318,7 @@ function newStroke(now) {
       across: (i - (lanes - 1) / 2) * spacing,
       lag: .075 * (.5 + .5 * Math.sin(i * 1.7 + sequence)),
       reach: .90 + .10 * (.5 + .5 * Math.cos(i * 2.3 + sequence)),
-      opacity: (firstCoat ? .87 : .74) - .095 * Math.abs(i - (lanes - 1) / 2),
+      opacity: (firstCoat ? .98 : .74) - (firstCoat ? .046 : .095) * Math.abs(i - (lanes - 1) / 2),
       grain: sequence * .67 + i * 1.73,
       color: brushColor(r, g, b, [-9, 8, 2, 13, -4][i], mix ? 0 : 6 * Math.sin(sequence * .63)),
     })),

@@ -6,6 +6,7 @@ from random import Random
 import re
 from xml.etree import ElementTree as ET
 
+from canvas_coverage import coverage_strokes
 from palette_order import palette_walk, value
 from stroke_flow import trace_stroke, turn_toward
 
@@ -1161,6 +1162,9 @@ def scene(source, slug, config):
                  (0,693,498,956),highlights,(1,3),(6,23))
     before_hatching=len(brush.paths)
     landscape_hatching(slug,brush)
+    for path,color,width in coverage_strokes(slug):
+        brush.line(path,color,width)
+        brush.paths[-1].set('data-paint-film','solid')
     added_strokes=len(brush.paths)-before_hatching
     durations=(scale_times([410]*patch_count,patch_time) +
                scale_times(detail_durations+[410]*added_strokes,first_detail-patch_time))
@@ -1187,10 +1191,8 @@ def scene(source, slug, config):
     garnish.extend(fit_marks(garnish_brush,garnish_durations,first_herb,garnish_end,(0,0,0,0),['#ffffff']))
     finish=finish_still_life(slug,bottle_transform,glass_transform,final_durations,end)
 
-    primer={'chloris-verte':'#33483f','boheme-bleue':'#33475e',
-            'crimson':'#503944','detour':'#645047'}[slug]
-    children[0].attrib.update({'fill':primer,'data-primed-ground':''})
-    children[-1].set('opacity','.28')
+    children[0].set('data-canvas-ground','')
+    children[-1].set('opacity','.56')
     art[:]=[children[0],backdrop,bottle,glass,garnish,finish,children[-1]]
     named(root,'title').text=title
     named(root,'desc').text=f'A Van Gogh–inspired painting for Nowhere’s End {label}, with {description}.'

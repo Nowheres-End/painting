@@ -10,6 +10,7 @@ from xml.etree import ElementTree as ET
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
+from canvas_coverage import coverage_strokes
 from palette_order import palette_walk, value
 from stroke_flow import trace_stroke, turn_toward
 
@@ -17,7 +18,7 @@ WIDTH, HEIGHT = 540, 960
 GROUND_COLUMNS, GROUND_ROWS = 16, 80
 GROUND_ROWS_PER_BLOCK = 8
 GROUND_COLUMNS_PER_BLOCK = 4
-PORTRAIT_STROKES = 6121
+PORTRAIT_STROKES = 6881
 SVG = 'http://www.w3.org/2000/svg'
 ET.register_namespace('', SVG)
 LINEN = (196, 173, 131)
@@ -650,6 +651,7 @@ class BrushStudy:
         self.finish_room()
         self.touchup_start = len(self.paths)
         self.touch_up_exposed_linen()
+        self.add_accents(coverage_strokes('absinthe-keeper'))
         self.foreground_start = len(self.paths)
         self.photo = portrait
         for radius,count,spacing in [(10,203,17),(6.8,227,12),(4.5,205,8),(2.8,243,5)]:
@@ -695,7 +697,7 @@ def render(study, destination):
     defs.append(pattern)
     root.extend([title,desc,style,defs])
     painting=node('g',clip_path='url(#portrait-edge)')
-    painting.append(node('rect',width=WIDTH,height=HEIGHT,fill='#343943',data_primed_ground=''))
+    painting.append(node('rect',width=WIDTH,height=HEIGHT,fill='#c4ad83',data_canvas_ground=''))
     elapsed=0
     layers=study.layers
     stage=0
@@ -715,7 +717,7 @@ def render(study, destination):
         (backdrop if index<study.foreground_start else foreground).append(path)
         elapsed+=duration
     painting.extend([backdrop,foreground])
-    painting.append(node('rect',width=WIDTH,height=HEIGHT,fill='url(#portrait-linen)',opacity='.28',pointer_events='none'))
+    painting.append(node('rect',width=WIDTH,height=HEIGHT,fill='url(#portrait-linen)',opacity='.56',pointer_events='none'))
     root.append(painting)
     root.append(node('script',href='paint.js?v=19'))
     ET.indent(root)
