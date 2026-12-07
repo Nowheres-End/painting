@@ -14,7 +14,7 @@ WIDTH, HEIGHT = 540, 960
 GROUND_COLUMNS, GROUND_ROWS = 16, 80
 GROUND_ROWS_PER_BLOCK = 8
 GROUND_COLUMNS_PER_BLOCK = 4
-PORTRAIT_STROKES = 4600
+PORTRAIT_STROKES = 5059
 SVG = 'http://www.w3.org/2000/svg'
 ET.register_namespace('', SVG)
 LINEN = (196, 173, 131)
@@ -338,10 +338,60 @@ class BrushStudy:
                 ])
         self.add_accents(accents)
 
-    def add_accents(self, accents):
+    def finish_fabrics(self):
+        # Each fold carries a darker edge and a shorter colored edge facing the lamp.
+        folds = [
+            ((330,355),(331,387),(358,416),'#86404a','#bd5b53',4,5),
+            ((338,366),(349,390),(365,426),'#8e3d47','#cc5b4c',4,4),
+            ((352,416),(355,448),(372,476),'#642c40','#a64348',4,5),
+            ((375,474),(371,504),(351,556),'#7c3747','#b34f50',4,5),
+            ((442,342),(416,369),(411,408),'#803e48','#c4574a',4,5),
+            ((418,398),(403,428),(390,457),'#692e40','#9f444b',4,5),
+            ((401,504),(406,537),(431,551),'#743647','#ac514c',4,5),
+            ((322,634),(317,698),(335,758),'#2b3048','#495071',5,7),
+            ((334,717),(339,764),(349,812),'#34354e','#515272',4,6),
+            ((366,619),(393,653),(372,727),'#242a42','#444969',5,6),
+            ((378,717),(367,759),(361,813),'#292d47','#464e71',5,6),
+            ((410,626),(409,693),(406,751),'#292e47','#474963',5,6),
+            ((434,652),(444,729),(432,806),'#2e3046','#504966',4,7),
+            ((34,676),(80,719),(143,680),'#573842','#ab7958',4,6),
+            ((35,709),(87,766),(148,709),'#513543','#937052',4,6),
+            ((49,748),(87,798),(125,766),'#523644','#9c724f',4,5),
+            ((161,675),(198,733),(266,684),'#633649','#ad6355',4,6),
+            ((164,701),(182,735),(211,787),'#743947','#b07155',4,6),
+            ((272,681),(291,728),(282,806),'#683648','#a45b53',5,6),
+        ]
+        r=self.random
+
+        def point(points,t):
+            weights=((1-t)**2,2*t*(1-t),t*t)
+            return tuple(sum(p[i]*w for p,w in zip(points,weights)) for i in (0,1))
+
+        accents=[]
+        for a,b,c,shadow,light,lanes,rows in folds:
+            points=(a,b,c)
+            for lane in range(lanes):
+                for row in range(rows):
+                    t=max(0,(row+r.uniform(-.13,.28))/rows)
+                    s=min(1,t+r.uniform(.60,1.32)/rows)
+                    x0,y0=point(points,t)
+                    x1,y1=point(points,s)
+                    dx,dy=x1-x0,y1-y0
+                    normal=max(1,hypot(dx,dy))
+                    shift=(lane-(lanes-1)/2)*4.4+r.uniform(-1.5,1.5)
+                    x0-=dy/normal*shift
+                    y0+=dx/normal*shift
+                    bend=r.uniform(-.14,.14)
+                    d=(f'M{x0:.1f} {y0:.1f}q{dx*.5-dy*bend:.1f} {dy*.5+dx*bend:.1f} '
+                       f'{dx:.1f} {dy:.1f}')
+                    pigment=light if (lane==1 and row%3!=0) or (lane==0 and row%4==2) else shadow
+                    accents.append((d,pigment,r.uniform(2.6,6.5)))
+        self.add_accents(accents,opacity=.68)
+
+    def add_accents(self, accents, opacity=.87):
         for path,pigment,width in accents:
             color=tuple(int(pigment[i:i+2],16) for i in (1,3,5))
-            self.paths.append((path,color,width,.87))
+            self.paths.append((path,color,width,opacity))
         self.layers.append(len(self.paths))
 
     def paint(self):
@@ -394,6 +444,7 @@ class BrushStudy:
         self.layer(3.8,140,7,(295,608,465,834),foreground=True)
         self.layer(2.3,150,4,(130,514,257,645),foreground=True)
         self.layer(2.2,60,4,(43,475,115,635),foreground=True)
+        self.finish_fabrics()
         self.finish_subject()
         assert len(self.paths)==PORTRAIT_STROKES
 
