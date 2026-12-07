@@ -18,7 +18,7 @@ WIDTH, HEIGHT = 540, 960
 GROUND_COLUMNS, GROUND_ROWS = 16, 80
 GROUND_ROWS_PER_BLOCK = 8
 GROUND_COLUMNS_PER_BLOCK = 4
-PORTRAIT_STROKES = 6881
+PORTRAIT_STROKES = 7955
 SVG = 'http://www.w3.org/2000/svg'
 ET.register_namespace('', SVG)
 LINEN = (196, 173, 131)
@@ -613,11 +613,29 @@ class BrushStudy:
                  for x0,y0,x1,y1,width,color in strokes]
         self.add_accents(accents,opacity=.96)
 
+    @staticmethod
+    def opening_touchups():
+        # Match the exposed spots in the rendered first coat, keyed to the
+        # block that paints that part of the canvas.
+        path=Path(__file__).with_name('portrait-opening-touchups.json')
+        touches=json.loads(path.read_text())
+        blocks={}
+        for x0,y0,x1,y1,width,color in touches:
+            column=min(GROUND_COLUMNS-1,max(0,int((x0+x1)*GROUND_COLUMNS/(2*WIDTH))))
+            row=min(GROUND_ROWS-1,max(0,int((y0+y1)*GROUND_ROWS/(2*HEIGHT))))
+            key=(column//GROUND_COLUMNS_PER_BLOCK*GROUND_COLUMNS_PER_BLOCK,
+                 row//GROUND_ROWS_PER_BLOCK*GROUND_ROWS_PER_BLOCK)
+            pigment=tuple(int(color[i:i+2],16) for i in (1,3,5))
+            blocks.setdefault(key,[]).append((f'M{x0} {y0}L{x1} {y1}',pigment,width,.99))
+        return blocks,len(touches)
+
     def paint(self):
         portrait = self.photo
         self.photo = self.backdrop()
         source=np.asarray(self.photo.filter(ImageFilter.GaussianBlur(14)),dtype=np.int16)
         gray=source[:,:,0]*.22+source[:,:,1]*.66+source[:,:,2]*.12
+        opening_repairs,opening_repair_count=self.opening_touchups()
+        self.opening_repair_indices=set()
         for top in range(0, GROUND_ROWS, GROUND_ROWS_PER_BLOCK):
             blocks = range(0, GROUND_COLUMNS, GROUND_COLUMNS_PER_BLOCK)
             if top // GROUND_ROWS_PER_BLOCK % 2:
@@ -637,9 +655,12 @@ class BrushStudy:
                 for index in palette_walk(mixes, GROUND_COLUMNS_PER_BLOCK, key=value):
                     self.mark(*grid[index], 16, source, gray, True, mix=mixes[index])
                 self.fill_ground_gaps(left, top, source, gray)
+                touches=opening_repairs.get((left,top),())
+                self.opening_repair_indices.update(range(len(self.paths),len(self.paths)+len(touches)))
+                self.paths.extend(touches)
         self.ground_end = len(self.paths)
         self.layers.append(self.ground_end)
-        for radius,count,spacing in [(10,1842 - self.ground_end - 340,23),(7,120,14),(4.5,100,9)]:
+        for radius,count,spacing in [(10,1842 - (self.ground_end - opening_repair_count) - 340,23),(7,120,14),(4.5,100,9)]:
             self.layer(radius,count,spacing)
         self.layer(3.3,75,5,(64,105,287,260))
         self.layer(2.7,45,4,(62,285,266,487))
@@ -699,6 +720,8 @@ def render(study, destination):
     painting=node('g',clip_path='url(#portrait-edge)')
     painting.append(node('rect',width=WIDTH,height=HEIGHT,fill='#c4ad83',data_canvas_ground=''))
     elapsed=0
+    original_elapsed=0
+    original_index=0
     layers=study.layers
     stage=0
     backdrop=node('g',aria_label='Background')
@@ -706,10 +729,15 @@ def render(study, destination):
     for index,(d,pigment,width,opacity) in enumerate(study.paths):
         if index==layers[stage]:
             stage+=1
-        duration=360 if index<study.ground_end else 362+(index*137)%108
+        repair=index in study.opening_repair_indices
+        duration=224 if repair else 360 if index<study.ground_end else 362+(original_index*137)%108
         color='#'+''.join(f'{value:02x}' for value in pigment)
         path=node('path',d=d,stroke=color,stroke_width=f'{width:.2f}',opacity=f'{opacity:.2f}',
                   pathLength=1,data_start=elapsed,data_duration=duration,data_paint_stage=stage,**{'class':'mark'})
+        if not repair:
+            path.set('data-brush-seed',str(original_elapsed))
+            original_elapsed+=duration
+            original_index+=1
         if index<study.ground_end:
             path.set('data-paint-order','fixed')
         if study.touchup_start <= index < study.foreground_start:
@@ -719,7 +747,7 @@ def render(study, destination):
     painting.extend([backdrop,foreground])
     painting.append(node('rect',width=WIDTH,height=HEIGHT,fill='url(#portrait-linen)',opacity='.56',pointer_events='none'))
     root.append(painting)
-    root.append(node('script',href='paint.js?v=19'))
+    root.append(node('script',href='paint.js?v=20'))
     ET.indent(root)
     destination.write_text(ET.tostring(root,encoding='unicode')+'\n')
 

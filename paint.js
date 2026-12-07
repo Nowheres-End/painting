@@ -16,6 +16,7 @@
   const strokes = Array.from(svg.querySelectorAll('[data-start]'), element => ({
     element,
     order: Number(element.dataset.start),
+    seed: Number(element.dataset.brushSeed ?? element.dataset.start),
     duration: Number(element.dataset.duration),
     tips: element.localName === 'path' ? [element] : Array.from(element.children),
   })).sort((first, second) => first.order - second.order);
@@ -226,7 +227,7 @@
         const element = document.createElementNS(svg.namespaceURI, 'g');
         element.setAttribute('data-load', '');
         const tips = lane.flatMap(tip => bristleTips(tip, trimScale))
-          .map(tip => makePart(tip, lengthLoads, index, stroke.order, trimScale));
+          .map(tip => makePart(tip, lengthLoads, index, stroke.seed, trimScale));
         element.append(...tips);
         parts.push({element, tips});
       }
@@ -253,7 +254,7 @@
     const target = maskTargets.get(mask?.id);
     const opaqueBase = mask || stroke.element.dataset.paintOrder === 'fixed' ||
       stroke.element.dataset.paintFilm === 'solid';
-    const film = opaqueBase ? 1 : .86 + .10 * Math.sin(stroke.order * .012) ** 2;
+    const film = opaqueBase ? 1 : .86 + .10 * Math.sin(stroke.seed * .012) ** 2;
     const tips = stroke.tips.map(tip => {
       const width = Number(tip.getAttribute('stroke-width'));
       const fineMark = !mask && width <= 7 && stroke.element.dataset.paintOrder !== 'fixed';
