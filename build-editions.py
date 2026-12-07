@@ -436,6 +436,18 @@ def landscape_hatching(slug, brush):
                 lambda x,y: .41*sin((x-250)/211)+(y-800)/1250,(10,37))
         passage(51,(270,130,466,276),['#d68b74','#e9a870','#f8c47e'],
                 air,(7,19),(1.9,3.5))
+        # Short, offset strokes restore the sun's solid body against the moving halo.
+        for row in range(12):
+            y=172+row*5.4
+            half=(38**2-(y-203)**2)**.5
+            for column in range(3):
+                x=369-half+column*(2*half/3)+r.uniform(-1.6,1.6)
+                reach=2*half/3+2.4
+                dy=r.uniform(-2.5,1.5)
+                pigment=['#ffd175','#ffe29a','#f4b35c'][(row+column)%3]
+                brush.line(f'M{x:.1f} {y:.1f}q{reach*.48:.1f} {dy-2:.1f} {reach:.1f} {dy:.1f}',
+                           pigment,r.uniform(4.7,7.1),.91)
+
 
 
 def contact_shadows(b, centers, color):

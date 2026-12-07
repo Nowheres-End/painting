@@ -115,7 +115,7 @@
     return (Math.hypot(a + d, b - c) + Math.hypot(a - d, b + c)) / 2;
   }
 
-  function makePart({tip, length, width, across, cmScale, lift = 0}, count, index, seed, trimScale) {
+  function makePart({tip, length, width, across, cmScale, lift = 0, pigmentLoad = 1}, count, index, seed, trimScale) {
     const step = length / count;
     const phase = seed * .014 + index * 2.399 + across * .27;
     const boundary = i => i === 0 || i === count ? i * step :
@@ -166,6 +166,10 @@
     part.removeAttribute('data-duration');
     part.setAttribute('d', points.join(''));
     part.setAttribute('stroke-width', width.toFixed(3));
+    if (pigmentLoad < 1) {
+      const opacity = Number(tip.getAttribute('opacity') ?? 1);
+      part.setAttribute('opacity', (opacity * pigmentLoad).toFixed(3));
+    }
     part.style.strokeLinecap = trimScale < .12 ? 'square' : 'butt';
     return part;
   }
@@ -195,13 +199,15 @@
   }
 
   function bristleTips(tip, trimScale) {
-    if (trimScale < .12 || tip.width < 7 || tip.length < 9) return [tip];
-    // A longer middle strand and uneven shoulders soften the lift of a flat brush.
-    const lift = Math.min(tip.length * .035, 2.3);
+    if (trimScale < .07 || tip.width < 3 || tip.length < 12) return [tip];
+    // Keep a loaded middle in contact longest while the two shoulders lift unevenly.
+    const lift = Math.min(tip.length * .075, tip.width * .76, 3.4);
     return [
-      { ...tip, width: tip.width * .27, across: tip.across - tip.width * .365, lift: lift * .81 },
-      { ...tip, width: tip.width * .46, lift: 0 },
-      { ...tip, width: tip.width * .27, across: tip.across + tip.width * .365, lift },
+      { ...tip, width: tip.width * .235, across: tip.across - tip.width * .334,
+        lift: lift * .56, pigmentLoad: .74 },
+      { ...tip, width: tip.width * .53, lift: 0 },
+      { ...tip, width: tip.width * .235, across: tip.across + tip.width * .334,
+        lift, pigmentLoad: .87 },
     ];
   }
 
@@ -252,22 +258,28 @@
     const paintsLabel = target?.closest('#bottle-label');
     const paintsLandscape = target?.closest('[aria-label="Painted landscape"]');
     const independent = distance > 6 && (!mask || paintsLabel || paintsLandscape);
+    const shapedHighlight = !mask && stroke.element.dataset.paintOrder !== 'fixed' &&
+      tips[0].width >= 3 && tips[0].length >= 12;
     const lanes = brushWidth > maxBrushWidthCm ? brushGroups(tips) : [tips];
     const paintLoad = independent || lanes.length > 1
       ? Math.min(5.1, 2.6 + Math.min(brushWidth, maxBrushWidthCm) * 1.35)
       : Math.min(6, 1.2 + brushWidth * 1.65);
     const minimumLengthLimit = Math.max(1, Math.floor(distance / 1.2));
     const lengthLoads = Math.max(1, Math.min(minimumLengthLimit, Math.ceil(distance / paintLoad)));
-    stroke.loads = lengthLoads;
-    if (independent || lanes.length > 1) {
+    const hasSeparateLoads = independent || lanes.length > 1;
+    const scheduledLoads = shapedHighlight && !hasSeparateLoads ? 1 : lengthLoads;
+    stroke.loads = scheduledLoads;
+    if (hasSeparateLoads) {
       const broadMark = paintsLandscape || lanes.length > 1 || brushWidth / centimetersPerUnit >= 13;
-      separatePaintLoads(stroke, lanes, lengthLoads, broadMark ? .035 : paintsLabel ? .12 : .22);
+      separatePaintLoads(stroke, lanes, lengthLoads, broadMark ? .035 : paintsLabel ? .12 : .14);
+    } else if (shapedHighlight) {
+      separatePaintLoads(stroke, lanes, 1, .075);
     } else {
       for (const {tip} of tips) tip.style.strokeLinecap = 'butt';
     }
     stroke.start = recordedDuration;
-    recordedDuration += stroke.duration + (lengthLoads - 1) * reloadWeight +
-      (stroke.loads - lengthLoads) * 240;
+    recordedDuration += stroke.duration + (scheduledLoads - 1) * reloadWeight +
+      (stroke.loads - scheduledLoads) * 240;
     stroke.end = recordedDuration;
   }
 
