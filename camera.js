@@ -9,7 +9,7 @@ const readings = sample.getContext('2d', { willReadFrequently: true });
 const width = canvas.width;
 const height = canvas.height;
 const frameInterval = 120;
-const linen = '#c4ad83';
+const ground = getComputedStyle(canvas).getPropertyValue('--primed-ground').trim();
 const maxBrushDiameter = width * 1.25 / 36 * .94;
 const tiers = [
   { columns: 22, rows: 34, length: 53, diameter: 26, weight: 1.2 },
@@ -34,8 +34,8 @@ let sampledAt = -Infinity;
 let lastSceneReset = -Infinity;
 let mirror = false;
 
-function fillLinen() {
-  brush.fillStyle = linen;
+function fillGround() {
+  brush.fillStyle = ground;
   brush.fillRect(0, 0, width, height);
 }
 
@@ -453,14 +453,14 @@ async function startCamera() {
       tier.colors.fill(-1);
       tier.cursor = 0;
     }
-    fillLinen();
+    fillGround();
     animation = requestAnimationFrame(animate);
   } catch (error) {
     if (id === requestId) stopCamera(cameraMessage(error));
   }
 }
 
-fillLinen();
+fillGround();
 startCamera();
 window.addEventListener('pagehide', () => stopCamera());
 window.addEventListener('pageshow', event => {

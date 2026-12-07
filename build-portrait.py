@@ -695,7 +695,7 @@ def render(study, destination):
     defs.append(pattern)
     root.extend([title,desc,style,defs])
     painting=node('g',clip_path='url(#portrait-edge)')
-    painting.append(node('rect',width=WIDTH,height=HEIGHT,fill='#c4ad83'))
+    painting.append(node('rect',width=WIDTH,height=HEIGHT,fill='#343943',data_primed_ground=''))
     elapsed=0
     layers=study.layers
     stage=0
@@ -715,7 +715,7 @@ def render(study, destination):
         (backdrop if index<study.foreground_start else foreground).append(path)
         elapsed+=duration
     painting.extend([backdrop,foreground])
-    painting.append(node('rect',width=WIDTH,height=HEIGHT,fill='url(#portrait-linen)',pointer_events='none'))
+    painting.append(node('rect',width=WIDTH,height=HEIGHT,fill='url(#portrait-linen)',opacity='.28',pointer_events='none'))
     root.append(painting)
     root.append(node('script',href='paint.js?v=19'))
     ET.indent(root)

@@ -1187,6 +1187,10 @@ def scene(source, slug, config):
     garnish.extend(fit_marks(garnish_brush,garnish_durations,first_herb,garnish_end,(0,0,0,0),['#ffffff']))
     finish=finish_still_life(slug,bottle_transform,glass_transform,final_durations,end)
 
+    primer={'chloris-verte':'#33483f','boheme-bleue':'#33475e',
+            'crimson':'#503944','detour':'#645047'}[slug]
+    children[0].attrib.update({'fill':primer,'data-primed-ground':''})
+    children[-1].set('opacity','.28')
     art[:]=[children[0],backdrop,bottle,glass,garnish,finish,children[-1]]
     named(root,'title').text=title
     named(root,'desc').text=f'A Van Gogh–inspired painting for Nowhere’s End {label}, with {description}.'
