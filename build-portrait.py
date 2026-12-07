@@ -15,7 +15,7 @@ WIDTH, HEIGHT = 540, 960
 GROUND_COLUMNS, GROUND_ROWS = 16, 80
 GROUND_ROWS_PER_BLOCK = 8
 GROUND_COLUMNS_PER_BLOCK = 4
-PORTRAIT_STROKES = 5381
+PORTRAIT_STROKES = 5791
 SVG = 'http://www.w3.org/2000/svg'
 ET.register_namespace('', SVG)
 LINEN = (196, 173, 131)
@@ -218,6 +218,56 @@ class BrushStudy:
             nearby = np.asarray(Image.fromarray(bare).filter(ImageFilter.BoxBlur(5)))
             y, x = np.unravel_index(np.argmax(nearby.astype(int) + bare.astype(int)), bare.shape)
             self.mark(x0 + x, y0 + y, 7, field, gray, coarse=True)
+
+    def finish_focal_planes(self):
+        # Reserve the clearest light-to-dark transitions for the sitter and the glass.
+        accents=[
+            ('M385 264q5 -4 12 -2','#8f4e3d',3.7),
+            ('M387 268q5 -2 9 0','#593746',2.3),
+            ('M403 266q4 -3 7 -1','#704142',2.5),
+            ('M404 271q2 -1 4 0','#28233a',2.1),
+            ('M395 272q3 3 3 6','#d77c51',2.8),
+            ('M400 275q4 4 7 8','#f1ac72',3.4),
+            ('M402 286q3 -2 7 -1','#764439',2.5),
+            ('M381 278q4 -3 9 -2','#ed9a59',4.4),
+            ('M383 285q5 1 9 4','#c56d4c',3.9),
+            ('M393 291q5 -4 10 -2','#654239',3.2),
+            ('M402 296q3 2 7 0','#935246',2.8),
+            ('M395 305q2 6 4 10','#f1c18b',3.2),
+            ('M402 312q2 -4 4 -8','#d7a97e',2.9),
+            ('M404 494q6 -5 11 -5','#f4bf86',4.3),
+            ('M414 490q7 -4 12 1','#f3ae78',4.8),
+            ('M418 497q-4 4 -6 8','#ad624b',3.1),
+            ('M425 497q-4 7 -6 11','#854e43',3.0),
+            ('M432 500q-3 5 -6 9','#9d5945',3.4),
+            ('M436 501q-2 6 -5 8','#e49764',3.4),
+            ('M405 508q2 4 7 5','#f1bd7a',3.2),
+            ('M414 518q6 -3 12 -1','#d39b54',3.4),
+            ('M418 525q4 -2 8 0','#f0ba6f',3.1),
+            ('M420 540q5 3 5 7','#c9904c',3.3),
+            ('M55 502q9 -3 16 0','#ffdb9a',3.5),
+            ('M84 502q10 1 18 1','#e9b77e',3.7),
+            ('M60 520q-2 7 1 12','#b47c5b',4.0),
+            ('M71 527q4 1 9 -1','#f4d49e',4.5),
+            ('M79 543q4 4 11 2','#ffe2aa',4.2),
+            ('M98 539q4 -3 7 -7','#866364',3.8),
+            ('M92 564q-5 12 -11 16','#e6bd88',4.0),
+            ('M72 582q5 6 10 8','#f4ce96',3.6),
+            ('M78 603q4 4 5 9','#e2a974',3.6),
+            ('M63 628q8 3 16 2','#f1c783',3.8),
+            ('M86 625q8 3 15 0','#c28d61',3.8),
+        ]
+        for x,y,light,mid in [(153,519,'#e8ba71','#88633f'),(178,514,'#f4ca7c','#8c714f'),
+                              (200,517,'#e1b76e','#646a50'),(215,514,'#dda672','#8f5041'),
+                              (242,516,'#efd091','#7e7c53')]:
+            accents.extend([
+                (f'M{x-4} {y+15}q4 -2 8 -1',light,3.3),
+                (f'M{x-6} {y+33}q-5 5 -6 10',light,3.8),
+                (f'M{x+4} {y+38}q6 3 6 8',mid,3.7),
+                (f'M{x-10} {y+51}q-1 6 -1 12',light,3.5),
+                (f'M{x+6} {y+55}q1 6 1 12',mid,4.2),
+            ])
+        self.add_accents(accents,opacity=.91)
 
     def finish_subject(self):
         # Small accents tie the face, fountain, and glassware to the same lamplight.
@@ -547,6 +597,10 @@ class BrushStudy:
         self.establish_lower_figure()
         self.finish_fabrics()
         self.finish_subject()
+        for region,count in [((365,254,420,318),113),((397,480,448,527),75),
+                             ((48,486,112,632),76),((138,518,256,645),87)]:
+            self.layer(1.85,count,2,region,foreground=True)
+        self.finish_focal_planes()
         assert len(self.paths)==PORTRAIT_STROKES
 
 
