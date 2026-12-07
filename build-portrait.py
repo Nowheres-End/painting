@@ -15,7 +15,7 @@ WIDTH, HEIGHT = 540, 960
 GROUND_COLUMNS, GROUND_ROWS = 16, 80
 GROUND_ROWS_PER_BLOCK = 8
 GROUND_COLUMNS_PER_BLOCK = 4
-PORTRAIT_STROKES = 5199
+PORTRAIT_STROKES = 5273
 SVG = 'http://www.w3.org/2000/svg'
 ET.register_namespace('', SVG)
 LINEN = (196, 173, 131)
@@ -344,9 +344,20 @@ class BrushStudy:
         # keep their edges soft while the spacing follows the folds.
         r=Random(634)
         accents=[]
+        # Warm, mostly horizontal foreground shadows carry the figure's weight.
+        for row in range(7):
+            y=880+row*10
+            for side in (0,1):
+                x=(298 if not side else 438)+r.uniform(-8,7)
+                reach=r.uniform(17,32)
+                d=f'M{x:.1f} {y:.1f}q{reach*.52:.1f} -3 {reach:.1f} -1'
+                floor_tone=('#473640','#523944','#543e45')[row%3]
+                accents.append((d,floor_tone,r.uniform(7.2,9)))
+        self.add_accents(accents,opacity=.66)
+        accents=[]
         for side in (0,1):
-            for row in range(14):
-                y=632+row*13.2
+            for row in range(20):
+                y=632+row*15.6
                 center=351+8*sin(row*.23) if not side else 418-5*sin(row*.24)
                 for lane in range(5):
                     x=center+(lane-2)*9+r.uniform(-2,2)
@@ -354,12 +365,14 @@ class BrushStudy:
                         tone=('#2c3044','#33384e','#44445a','#3b3d54','#2c2e44')[lane]
                     else:
                         tone=('#333347','#3a4157','#444c66','#34384f','#292e44')[lane]
-                    length=r.uniform(13,25)
-                    lean=2.8*sin(row/3+lane*.30)+r.uniform(-2,2)
+                    if row>=14:
+                        tone=('#2e2c3c','#303246','#36394c','#303346','#2a2a3a')[lane]
+                    length=r.uniform(17,28)
+                    lean=3.8*sin(row/3+lane*.30)+r.uniform(-2,2)
                     accents.append((f'M{x:.1f} {y+r.uniform(-4,4):.1f}q{lean*.31:.1f} '
                                     f'{length*.51:.1f} {lean:.1f} {length:.1f}',
                                     tone,r.uniform(7.5,9.1)))
-        self.add_accents(accents,opacity=.68)
+        self.add_accents(accents,opacity=.75)
 
     def finish_fabrics(self):
         # Each fold carries a darker edge and a shorter colored edge facing the lamp.
