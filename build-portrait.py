@@ -11,6 +11,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageOps
 from palette_order import palette_walk, value
 
 WIDTH, HEIGHT = 540, 960
+GROUND_COLUMNS, GROUND_ROWS = 16, 72
+GROUND_STROKES = GROUND_COLUMNS * GROUND_ROWS
 SVG = 'http://www.w3.org/2000/svg'
 ET.register_namespace('', SVG)
 LINEN = (196, 173, 131)
@@ -111,19 +113,21 @@ class BrushStudy:
         gx = float(self.sample(gray,x+radius*.65,y))-float(self.sample(gray,x-radius*.65,y))
         gy = float(self.sample(gray,x,y+radius*.65))-float(self.sample(gray,x,y-radius*.65))
         edge = hypot(gx,gy)
-        if edge > 7:
+        if coarse:
+            direction = .15*sin(x/145+y/170) + .09*cos(y/78)
+        elif edge > 7:
             direction = atan2(gy,gx)+pi/2+r.uniform(-.22,.22)
         else:
             direction = self.material_direction(x,y)
         ux,uy=cos(direction),sin(direction)
         length=min(41.4, radius*r.uniform(2.4,3.65))
         if coarse:
-            length=min(41.4,length)
+            length=r.uniform(39,41.4)
         x0,y0=x-ux*length*.52,y-uy*length*.52
         x1,y1=x+ux*length*.48,y+uy*length*.48
-        bend=r.uniform(-.29,.29)*length
+        bend=r.uniform(-.07,.07)*length if coarse else r.uniform(-.29,.29)*length
         xq,yq=x-uy*bend,y+ux*bend
-        width=radius*r.uniform(1.35,2.02)
+        width=r.uniform(12.7,13.15) if coarse else radius*r.uniform(1.35,2.02)
         opacity=.91 if coarse else r.uniform(.88,1)
         pigment=self.sample(field,x,y)
         hue=r.uniform(-6,6) if coarse else r.uniform(-10,10)
@@ -170,15 +174,26 @@ class BrushStudy:
         self.photo = self.backdrop()
         source=np.asarray(self.photo.filter(ImageFilter.GaussianBlur(14)),dtype=np.int16)
         gray=source[:,:,0]*.22+source[:,:,1]*.66+source[:,:,2]*.12
-        grid=[(column*(WIDTH-1)/12,row*(HEIGHT-1)/23)
-              for row in range(24) for column in range(13)]
-        pixels=np.uint8([[self.sample(source,x,y) for x,y in grid]])
-        palette=np.asarray(Image.fromarray(pixels).quantize(colors=14).convert('RGB'))[0]
-        mixes=[tuple(map(int,color)) for color in palette]
-        for i in palette_walk(mixes,13,key=value):
-            self.mark(*grid[i],27,source,gray,True,mix=mixes[i])
+        for top in range(0, GROUND_ROWS, 8):
+            blocks = range(0, GROUND_COLUMNS, 4)
+            if top // 8 % 2:
+                blocks = reversed(blocks)
+            for left in blocks:
+                grid = [
+                    ((column + .5 + .35 * (row % 2 - .5)) * WIDTH / GROUND_COLUMNS
+                     + self.random.uniform(-2, 2),
+                     (row + .5) * HEIGHT / GROUND_ROWS
+                     + 4*sin(column/2.7 + row/13) + self.random.uniform(-1.2, 1.2))
+                    for row in range(top, top + 8)
+                    for column in range(left, left + 4)
+                ]
+                pixels = np.uint8([[self.sample(source, x, y) for x, y in grid]])
+                palette = np.asarray(Image.fromarray(pixels).quantize(colors=4).convert('RGB'))[0]
+                mixes = [tuple(map(int, color)) for color in palette]
+                for index in palette_walk(mixes, 4, key=value):
+                    self.mark(*grid[index], 16, source, gray, True, mix=mixes[index])
         self.layers.append(len(self.paths))
-        for radius,count,spacing in [(16,510,23),(9,550,14),(5,470,9)]:
+        for radius,count,spacing in [(12,300,23),(8,220,14),(5,170,9)]:
             self.layer(radius,count,spacing)
         self.foreground_start = len(self.paths)
         self.photo = portrait
@@ -218,11 +233,11 @@ def render(study, destination):
     for index,(d,pigment,width,opacity) in enumerate(study.paths):
         if index==layers[stage]:
             stage+=1
-        duration=530 if index<312 else 362+(index*137)%108
+        duration=360 if index<GROUND_STROKES else 362+(index*137)%108
         color='#'+''.join(f'{value:02x}' for value in pigment)
         path=node('path',d=d,stroke=color,stroke_width=f'{width:.2f}',opacity=f'{opacity:.2f}',
                   pathLength=1,data_start=elapsed,data_duration=duration,data_paint_stage=stage,**{'class':'mark'})
-        if index<312:
+        if index<GROUND_STROKES:
             path.set('data-paint-order','fixed')
         (backdrop if index<study.foreground_start else foreground).append(path)
         elapsed+=duration
