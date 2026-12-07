@@ -358,6 +358,74 @@ def desert(b):
         sprig(b,x,y,tx,ty,5,['#454c57','#6c7869','#8a956f','#c0a474'],36,slender=True)
 
 
+def landscape_hatching(slug, brush):
+    """Lay short loaded marks along the forms already blocked into the landscape."""
+    r = brush.random
+
+    def passage(count, bounds, palette, direction, length=(13,37), width=(2.5,6.5)):
+        left, top, right, bottom = bounds
+        # Work one mixture through a patch before loading the next pigment.
+        marks = []
+        for _ in range(count):
+            x,y = r.uniform(left,right),r.uniform(top,bottom)
+            paint = (int(x/96)+int(y/73)+r.randrange(3)) % len(palette)
+            marks.append((paint,x,y))
+        for paint,x,y in sorted(marks):
+            angle = direction(x,y) + r.uniform(-.18,.18)
+            reach = r.uniform(*length)
+            dx,dy = reach*cos(angle),reach*sin(angle)
+            bend = r.uniform(-.22,.22)
+            brush.line(f'M{x:.1f} {y:.1f}q{dx*.5-dy*bend:.1f} {dy*.5+dx*bend:.1f} '
+                       f'{dx:.1f} {dy:.1f}',palette[paint],r.uniform(*width),r.uniform(.48,.89))
+
+    if slug == 'chloris-verte':
+        def branch(x,y):
+            return pi*.44 + .44*sin(x/73+y/124)
+        passage(185,(-12,18,540,499),['#254945','#32574d','#426656','#527455'],branch)
+        passage(110,(0,414,540,698),['#39614d','#527856','#698655','#8f8a58'],
+                lambda x,y: pi*.54+.62*sin(x/59+y/88),(11,29))
+        passage(125,(0,686,539,956),['#55684c','#758252','#65784e','#9f8c59'],
+                lambda x,y: .44*sin((x-190)/148)+(y-770)/850,(13,39))
+        passage(48,(46,144,495,370),['#75905f','#9b9a59','#b4ac69'],
+                lambda x,y: .39+sin(x/84-y/113)*.62,(7,19),(1.8,3.5))
+    elif slug == 'boheme-bleue':
+        def sky(x,y):
+            dx,dy=x-144,y-188
+            distance=(dx*dx+dy*dy)**.5
+            tangent=(atan2(dy,dx)+pi) % pi - pi/2
+            influence=max(0,1-abs(distance-68)/65)
+            wind=.2*cos(x/105+y/75)-.26
+            return wind*(1-influence)+tangent*influence
+        passage(181,(-14,15,548,474),['#35598b','#486696','#5276a4','#687da3'],sky)
+        passage(115,(-11,491,541,653),['#3e668e','#6284a1','#7796ae','#486c9a'],
+                lambda x,y: .10*sin(x/61+y/33),(16,38))
+        passage(99,(0,678,540,958),['#42647c','#52758a','#6d8b91','#8a8f86'],
+                lambda x,y: .32*sin((x-195)/155+y/109),(12,32))
+        passage(73,(99,501,217,664),['#b29373','#c79f70','#e3b976','#8195a8'],
+                lambda x,y: .09*sin(y/30),(8,23),(1.8,4.4))
+    elif slug == 'crimson':
+        def growth(x,y):
+            return pi*.62 + .62*sin(x/91+y/126)
+        passage(160,(-8,65,544,610),['#4d374b','#624154','#583c51','#71515c'],growth)
+        passage(113,(0,334,536,699),['#525747','#706452','#78575c','#997163'],
+                lambda x,y: pi*.56+.71*cos(x/98-y/153),(10,25),(2.1,5.7))
+        passage(130,(-8,693,548,966),['#774b56','#92585b','#aa6b65','#a87969'],
+                lambda x,y: .44*sin(x/180+y/144),(12,37))
+        passage(65,(376,149,538,355),['#8e4b5b','#b45d63','#d47969'],
+                lambda x,y: .45+sin(x/73-y/92)*.72,(7,15),(1.8,3.2))
+    else:
+        def air(x,y):
+            dx,dy=x-369,(y-203)*1.2
+            return atan2(dy,dx)+pi/2 + .27*sin(x/166-y/110)
+        passage(161,(-10,12,548,351),['#4b456e','#6b507c','#985e86','#b27790'],air)
+        passage(125,(-10,391,545,650),['#5e4b70','#775578','#9a667e','#c3847d'],
+                lambda x,y: -.45+.68*sin(x/71+y/143),(14,39))
+        passage(131,(0,674,540,957),['#a6735f','#be8463','#d49262','#895b62'],
+                lambda x,y: .41*sin((x-250)/211)+(y-800)/1250,(10,37))
+        passage(51,(270,130,466,276),['#d68b74','#e9a870','#f8c47e'],
+                air,(7,19),(1.9,3.5))
+
+
 def contact_shadows(b, centers, color):
     for x, y, radius in centers:
         for i in range(6):
@@ -741,11 +809,14 @@ def scene(source, slug, config):
     }
     centers, shadow, highlights = floor_finishes[slug]
     durations = [d for t,d in schedule if t<first_detail]
-    patch_time=round(first_detail*.73)
+    patch_time=round(first_detail*.47)
     patch_count=brush.underpaint_count
-    durations=(scale_times(durations[:patch_count],patch_time) +
-               scale_times(durations[patch_count:],first_detail-patch_time))
     brush.flecks(len(durations)-len(brush.paths)-12,(0,693,498,956),highlights,(1,3),(6,23))
+    before_hatching=len(brush.paths)
+    landscape_hatching(slug,brush)
+    added_strokes=len(brush.paths)-before_hatching
+    durations=(scale_times(durations[:patch_count],patch_time) +
+               scale_times(durations[patch_count:]+[410]*added_strokes,first_detail-patch_time))
     contact_shadows(brush,centers,shadow)
     paths = fit_marks(brush,durations,0,first_detail,(0,0,0,0),highlights)
     bristle_masks(defs,paths)
@@ -775,7 +846,7 @@ def scene(source, slug, config):
     paint_liquid(bottle,defs,slug)
     directional_light(bottle,glass)
     paint_label(bottle,defs,slug,label,bottle_color)
-    assert len([e for e in root.iter() if e.get('data-start') is not None])==3500
+    assert len([e for e in root.iter() if e.get('data-start') is not None])==3500+added_strokes
     result=ET.tostring(root,encoding='unicode').replace(' />','/>')
     (HERE/f'{slug}.svg').write_text(result+'\n')
 
