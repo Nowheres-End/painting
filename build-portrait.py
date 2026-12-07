@@ -124,6 +124,21 @@ class BrushStudy:
             return atan2(y-208,x-44)+pi/2
         return .42*sin(x/102+y/145)+.37*cos(y/85)
 
+    @staticmethod
+    def sleeve_direction(x,y):
+        # Trace the long axes of the two sleeves from the picture. The
+        # outer sleeve turns inward toward the wrist just below the elbow.
+        if 351 < y < 623:
+            center=323-(y-351)*.168
+            if abs(x-center)<24:
+                return pi/2+.13+.12*sin((y-351)/107)
+        if 343 < y < 519 and x>448:
+            if y<458:
+                return pi/2-.13-.17*sin((y-343)/89)
+            fold=max(0,min(1,(y-458)/50))
+            return pi/2-.21+fold*.98
+        return None
+
     def edge_tangent(self, gray, x, y, radius):
         xx=xy=yy=0
         for oy in (-radius,0,radius):
@@ -167,7 +182,14 @@ class BrushStudy:
         if coarse:
             length=r.uniform(38,41.4) if radius == 16 else r.uniform(18,29)
 
+        sleeve=None if coarse else self.sleeve_direction(x,y)
+        if sleeve is not None:
+            direction=sleeve
+
         def flow(px,py):
+            if sleeve is not None:
+                local=self.sleeve_direction(px,py)
+                return sleeve if local is None else local,.9
             tangent,weight=self.edge_tangent(gray,px,py,max(1.5,radius*.24))
             return tangent,weight*(.5 if coarse else .9)
 
