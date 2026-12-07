@@ -58,7 +58,7 @@ class BrushStudy:
         self.foreground = Image.new('L', (WIDTH, HEIGHT))
         mask = ImageDraw.Draw(self.foreground)
         # Silhouettes traced in the portrait's coordinates: keeper, table, fountain and bottles.
-        mask.polygon([(333,239),(348,211),(391,203),(420,217),(429,253),(424,278),
+        mask.polygon([(333,239),(339,214),(338,194),(364,180),(390,178),(403,190),(410,211),(429,253),(424,278),
                       (420,312),(436,331),(467,345),(487,375),(502,422),(509,469),
                       (497,500),(467,527),(461,HEIGHT),(303,HEIGHT),(310,655),
                       (253,655),(258,618),(270,608),(278,550),(288,493),(300,425),
@@ -197,7 +197,7 @@ class BrushStudy:
         y0 = top * HEIGHT // GROUND_ROWS
         x1 = (left + GROUND_COLUMNS_PER_BLOCK) * WIDTH // GROUND_COLUMNS
         y1 = (top + GROUND_ROWS_PER_BLOCK) * HEIGHT // GROUND_ROWS
-        for _ in range(6):
+        for _ in range(5):
             patch = np.asarray(self.surface.crop((x0, y0, x1, y1)))
             bare = np.uint8(np.all(patch == LINEN, axis=2)) * 255
             if not bare.any():
@@ -253,7 +253,91 @@ class BrushStudy:
             ('M149 655q28 2 52 -1','#d9a76c',2.5),
             ('M218 653q20 -2 38 -4','#d4a86d',2.5),
             ('M266 629q6 -12 15 -11','#eab075',3.1),
+            ('M319 580q-11 20 -14 39','#322938',7.6),
+            ('M302 620q-7 16 -8 35','#483441',6.4),
+            ('M317 659q-2 22 2 42','#343546',7.7),
+            ('M319 704q4 18 6 38','#4c4152',6.1),
+            ('M328 744q3 23 10 39','#35384e',7),
+            ('M337 786q7 19 10 35','#3d4055',6),
+            ('M357 628q14 15 26 24','#293044',8.1),
+            ('M381 651q6 15 3 34','#242c43',8.1),
+            ('M384 689q-8 17 -9 34','#252e47',8.3),
+            ('M375 728q-7 14 -6 33','#30364e',7.6),
+            ('M368 771q-5 14 -5 34','#262e48',8),
+            ('M410 640q-3 22 -1 37','#30334b',6.3),
+            ('M409 684q3 17 0 37','#2b344a',7.2),
+            ('M409 727q-4 22 -4 36','#36374c',6.3),
+            ('M405 770q-5 21 -4 38','#31374e',7.9),
+            ('M435 645q3 23 1 38','#4a3d4c',6.4),
+            ('M436 692q0 24 -1 41','#403548',5.9),
+            ('M437 742q-2 18 0 35','#3b3346',6.8),
+            ('M30 679q23 5 44 10','#685048',6.2),
+            ('M74 689q22 4 42 -5','#9c6d4f',6),
+            ('M117 683q19 -6 33 -15','#ac7750',5.7),
+            ('M47 716q21 17 40 20','#715044',6.8),
+            ('M90 734q21 0 39 -11','#ba8552',5.7),
+            ('M130 722q17 -11 30 -22','#9b6646',5.8),
+            ('M170 702q15 19 35 21','#734052',6.2),
+            ('M207 724q21 4 42 -10','#91454d',6.8),
+            ('M248 712q16 -11 27 -24','#ab5651',5.7),
+            ('M172 722q9 19 18 34','#ad654e',5.9),
+            ('M188 755q10 17 17 30','#915448',5.7),
+            ('M276 685q10 19 9 39','#873f49',6.5),
+            ('M286 728q-2 20 -2 37','#783a46',6.8),
+            ('M284 769q0 19 3 38','#713b46',5.7),
         ]
+        self.add_accents(accents)
+
+    def finish_room(self):
+        # Warm shelf edges and cool recesses make the room legible behind the sitter.
+        accents = [
+            ('M56 283q27 -6 48 -5','#91644e',5.3),
+            ('M105 277q33 0 61 -2','#ab7850',4.5),
+            ('M170 276q33 -1 69 1','#886047',4.8),
+            ('M242 278q20 1 39 3','#bd8a61',4.6),
+            ('M277 286q-4 14 -4 29','#dcc094',3.1),
+            ('M271 318q1 20 -1 37','#7b5351',4.7),
+            ('M266 385q-1 20 0 39','#523f49',5.8),
+            ('M264 452q-1 21 -1 43','#ac754e',3.2),
+            ('M96 323q0 19 -1 38','#a87552',4.9),
+            ('M96 365q2 19 1 36','#c28b54',3.7),
+            ('M94 404q1 20 -1 42','#9c6448',4.2),
+            ('M108 400q17 1 34 0','#ad7850',4.1),
+            ('M143 400q18 -1 36 -2','#c09059',3.7),
+            ('M181 400q20 0 39 1','#80594c',4.2),
+            ('M220 400q18 0 39 -1','#966f55',3.8),
+            ('M113 411q18 0 36 1','#211f34',6.5),
+            ('M150 412q19 0 36 -1','#29263c',6),
+            ('M198 413q23 -2 41 0','#22243b',6.4),
+            ('M110 514q18 -1 35 -1','#b28556',4),
+            ('M150 514q20 -1 37 -1','#8f624c',4.3),
+            ('M190 513q22 0 40 -1','#ab774d',3.6),
+            ('M231 513q16 -1 29 -3','#977052',3.8),
+            ('M76 306q-6 16 -5 31','#d79658',3.8),
+            ('M73 339q12 20 7 31','#a15e4b',4.5),
+            ('M82 374q-6 16 -11 33','#db965b',4.4),
+            ('M228 303q12 -1 22 9','#ae7750',3.5),
+            ('M236 324q-14 11 -13 26','#8e7160',3.6),
+            ('M228 353q13 3 22 17','#b18a5d',3.1),
+            ('M29 185q-7 11 -8 25','#f7aa5e',5.5),
+            ('M36 197q4 10 0 22','#ffe1a3',4.9),
+            ('M37 224q-3 5 -10 8','#db9958',3.4),
+            ('M22 245q8 1 18 -2','#ab7349',3.6),
+            ('M496 276q-6 10 -4 16','#ffc97a',3.8),
+            ('M498 284q5 7 1 13','#ffdf9d',3.4),
+            ('M486 305q9 3 17 -1','#ba7b51',3.2),
+        ]
+        for shelf, bottles in [(328, (132, 149, 167)), (452, (130, 169, 225, 249))]:
+            for x in bottles:
+                accents.extend([
+                    (f'M{x} {shelf-29}q-1 9 -1 19','#aa835d',2.2),
+                    (f'M{x-4} {shelf+10}q-5 10 -3 22','#877954',3.2),
+                    (f'M{x+3} {shelf+19}q3 8 1 16','#a88451',2.7),
+                    (f'M{x-5} {shelf+37}q-1 12 1 16','#655749',2.6),
+                ])
+        self.add_accents(accents)
+
+    def add_accents(self, accents):
         for path,pigment,width in accents:
             color=tuple(int(pigment[i:i+2],16) for i in (1,3,5))
             self.paths.append((path,color,width,.87))
@@ -285,15 +369,20 @@ class BrushStudy:
                 self.fill_ground_gaps(left, top, source, gray)
         self.ground_end = len(self.paths)
         self.layers.append(self.ground_end)
-        for radius,count,spacing in [(12,1842 - self.ground_end - 220,23),(8,120,14),(5,100,9)]:
+        for radius,count,spacing in [(10,1842 - self.ground_end - 340,23),(7,120,14),(4.5,100,9)]:
             self.layer(radius,count,spacing)
+        self.layer(3.3,75,5,(64,105,287,260))
+        self.layer(2.7,45,4,(62,285,266,487))
+        self.finish_room()
         self.foreground_start = len(self.paths)
         self.photo = portrait
-        for radius,count,spacing in [(11,265,18),(7,255,12),(4.5,260,8),(2.8,286,5)]:
+        for radius,count,spacing in [(10,203,17),(6.8,227,12),(4.5,205,8),(2.8,243,5)]:
             self.layer(radius,count,spacing,foreground=True)
         for region,count in [((349,223,436,331),276),((384,463,471,550),72),
                              ((39,429,121,662),89),((133,509,263,666),111)]:
             self.layer(2.05,count,3,region,foreground=True)
+        self.layer(3.45,57,5,(304,344,456,592),foreground=True)
+        self.layer(2.5,36,4,(38,478,246,656),foreground=True)
         self.finish_subject()
         assert len(self.paths)==3500
 
