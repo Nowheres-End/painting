@@ -11,8 +11,9 @@ from PIL import Image, ImageDraw, ImageFilter, ImageOps
 from palette_order import palette_walk, value
 
 WIDTH, HEIGHT = 540, 960
-GROUND_COLUMNS, GROUND_ROWS = 16, 72
-GROUND_STROKES = GROUND_COLUMNS * GROUND_ROWS
+GROUND_COLUMNS, GROUND_ROWS = 16, 80
+GROUND_ROWS_PER_BLOCK = 8
+GROUND_COLUMNS_PER_BLOCK = 4
 SVG = 'http://www.w3.org/2000/svg'
 ET.register_namespace('', SVG)
 LINEN = (196, 173, 131)
@@ -114,7 +115,10 @@ class BrushStudy:
         gy = float(self.sample(gray,x,y+radius*.65))-float(self.sample(gray,x,y-radius*.65))
         edge = hypot(gx,gy)
         if coarse:
-            direction = .15*sin(x/145+y/170) + .09*cos(y/78)
+            # Match the broad stroke to the local slope of the ground.
+            direction = .04*cos(x/91 + y/173) + r.uniform(-.06,.06)
+            if radius != 16:
+                direction += r.uniform(-.4,.4)
         elif edge > 7:
             direction = atan2(gy,gx)+pi/2+r.uniform(-.22,.22)
         else:
@@ -122,12 +126,12 @@ class BrushStudy:
         ux,uy=cos(direction),sin(direction)
         length=min(41.4, radius*r.uniform(2.4,3.65))
         if coarse:
-            length=r.uniform(39,41.4)
+            length=r.uniform(38,41.4) if radius == 16 else r.uniform(18,29)
         x0,y0=x-ux*length*.52,y-uy*length*.52
         x1,y1=x+ux*length*.48,y+uy*length*.48
         bend=r.uniform(-.07,.07)*length if coarse else r.uniform(-.29,.29)*length
         xq,yq=x-uy*bend,y+ux*bend
-        width=r.uniform(12.7,13.15) if coarse else radius*r.uniform(1.35,2.02)
+        width=min(13.15, radius*r.uniform(1.35,2.02)) if coarse else radius*r.uniform(1.35,2.02)
         opacity=.91 if coarse else r.uniform(.88,1)
         pigment=self.sample(field,x,y)
         hue=r.uniform(-6,6) if coarse else r.uniform(-10,10)
@@ -140,9 +144,10 @@ class BrushStudy:
                  (1-t)**2*y0+2*(1-t)*t*yq+t*t*y1)
                 for t in (i/6 for i in range(7))]
         self.composite.line(points,fill=color,width=max(1,round(width)),joint='curve')
-        for xx,yy in (points[0],points[-1]):
-            half=width/2
-            self.composite.ellipse((xx-half,yy-half,xx+half,yy+half),fill=color)
+        if not coarse:
+            for xx,yy in (points[0],points[-1]):
+                half=width/2
+                self.composite.ellipse((xx-half,yy-half,xx+half,yy+half),fill=color)
 
     def layer(self, radius, count, spacing, region=(0, 0, WIDTH, HEIGHT), foreground=False):
         blur = radius*.40
@@ -169,31 +174,47 @@ class BrushStudy:
             self.mark(x,y,radius,field,gray)
         self.layers.append(len(self.paths))
 
+    def fill_ground_gaps(self, left, top, field, gray):
+        x0 = left * WIDTH // GROUND_COLUMNS
+        y0 = top * HEIGHT // GROUND_ROWS
+        x1 = (left + GROUND_COLUMNS_PER_BLOCK) * WIDTH // GROUND_COLUMNS
+        y1 = (top + GROUND_ROWS_PER_BLOCK) * HEIGHT // GROUND_ROWS
+        for _ in range(6):
+            patch = np.asarray(self.surface.crop((x0, y0, x1, y1)))
+            bare = np.uint8(np.all(patch == LINEN, axis=2)) * 255
+            if not bare.any():
+                break
+            nearby = np.asarray(Image.fromarray(bare).filter(ImageFilter.BoxBlur(5)))
+            y, x = np.unravel_index(np.argmax(nearby.astype(int) + bare.astype(int)), bare.shape)
+            self.mark(x0 + x, y0 + y, 7, field, gray, coarse=True)
+
     def paint(self):
         portrait = self.photo
         self.photo = self.backdrop()
         source=np.asarray(self.photo.filter(ImageFilter.GaussianBlur(14)),dtype=np.int16)
         gray=source[:,:,0]*.22+source[:,:,1]*.66+source[:,:,2]*.12
-        for top in range(0, GROUND_ROWS, 8):
-            blocks = range(0, GROUND_COLUMNS, 4)
-            if top // 8 % 2:
+        for top in range(0, GROUND_ROWS, GROUND_ROWS_PER_BLOCK):
+            blocks = range(0, GROUND_COLUMNS, GROUND_COLUMNS_PER_BLOCK)
+            if top // GROUND_ROWS_PER_BLOCK % 2:
                 blocks = reversed(blocks)
             for left in blocks:
                 grid = [
-                    ((column + .5 + .35 * (row % 2 - .5)) * WIDTH / GROUND_COLUMNS
-                     + self.random.uniform(-2, 2),
+                    ((column + .5) * WIDTH / GROUND_COLUMNS
+                     + 5*sin(row*2.4 + column*.48) + self.random.uniform(-3, 3),
                      (row + .5) * HEIGHT / GROUND_ROWS
-                     + 4*sin(column/2.7 + row/13) + self.random.uniform(-1.2, 1.2))
-                    for row in range(top, top + 8)
-                    for column in range(left, left + 4)
+                     + 3*sin(column/2.7 + row/13) + self.random.uniform(-2.2, 2.2))
+                    for row in range(top, top + GROUND_ROWS_PER_BLOCK)
+                    for column in range(left, left + GROUND_COLUMNS_PER_BLOCK)
                 ]
                 pixels = np.uint8([[self.sample(source, x, y) for x, y in grid]])
                 palette = np.asarray(Image.fromarray(pixels).quantize(colors=4).convert('RGB'))[0]
                 mixes = [tuple(map(int, color)) for color in palette]
-                for index in palette_walk(mixes, 4, key=value):
+                for index in palette_walk(mixes, GROUND_COLUMNS_PER_BLOCK, key=value):
                     self.mark(*grid[index], 16, source, gray, True, mix=mixes[index])
-        self.layers.append(len(self.paths))
-        for radius,count,spacing in [(12,300,23),(8,220,14),(5,170,9)]:
+                self.fill_ground_gaps(left, top, source, gray)
+        self.ground_end = len(self.paths)
+        self.layers.append(self.ground_end)
+        for radius,count,spacing in [(12,1842 - self.ground_end - 220,23),(8,120,14),(5,100,9)]:
             self.layer(radius,count,spacing)
         self.foreground_start = len(self.paths)
         self.photo = portrait
@@ -233,11 +254,11 @@ def render(study, destination):
     for index,(d,pigment,width,opacity) in enumerate(study.paths):
         if index==layers[stage]:
             stage+=1
-        duration=360 if index<GROUND_STROKES else 362+(index*137)%108
+        duration=360 if index<study.ground_end else 362+(index*137)%108
         color='#'+''.join(f'{value:02x}' for value in pigment)
         path=node('path',d=d,stroke=color,stroke_width=f'{width:.2f}',opacity=f'{opacity:.2f}',
                   pathLength=1,data_start=elapsed,data_duration=duration,data_paint_stage=stage,**{'class':'mark'})
-        if index<GROUND_STROKES:
+        if index<study.ground_end:
             path.set('data-paint-order','fixed')
         (backdrop if index<study.foreground_start else foreground).append(path)
         elapsed+=duration
