@@ -12,7 +12,7 @@ const frameInterval = 120;
 const linen = '#c4ad83';
 const maxBrushDiameter = width * 1.25 / 36 * .94;
 const tiers = [
-  { columns: 11, rows: 42, length: 61, diameter: 26, weight: 1.2 },
+  { columns: 22, rows: 34, length: 53, diameter: 26, weight: 1.2 },
   { columns: 17, rows: 30, length: 45, diameter: 32, weight: 1 },
   { columns: 31, rows: 55, length: 25, diameter: 11, weight: .82 },
 ];
@@ -50,15 +50,77 @@ function pixelIndex(x, y) {
   return 4 * (sy * sample.width + sx);
 }
 
-function luminosity(x, y) {
-  const i = pixelIndex(x, y);
-  return pixels[i] * .2126 + pixels[i + 1] * .7152 + pixels[i + 2] * .0722;
+// The dominant gradient is normal to an edge. Accumulating gradients in a
+// neighborhood also finds color boundaries and lets the brush follow them.
+function edgeFlow(x, y, radius) {
+  const sx = x * sample.width / width;
+  const sy = y * sample.height / height;
+  let xx = 0;
+  let xy = 0;
+  let yy = 0;
+  for (let row = -2; row <= 2; row++) {
+    for (let column = -2; column <= 2; column++) {
+      const ox = column * radius / 2;
+      const oy = row * radius / 2;
+      const left = pixelIndex(sx + ox - 1, sy + oy);
+      const right = pixelIndex(sx + ox + 1, sy + oy);
+      const top = pixelIndex(sx + ox, sy + oy - 1);
+      const bottom = pixelIndex(sx + ox, sy + oy + 1);
+      const weight = 1 / (1 + (ox * ox + oy * oy) / (radius * radius));
+      for (let channel = 0; channel < 3; channel++) {
+        const gx = pixels[right + channel] - pixels[left + channel];
+        const gy = pixels[bottom + channel] - pixels[top + channel];
+        xx += weight * gx * gx;
+        xy += weight * gx * gy;
+        yy += weight * gy * gy;
+      }
+    }
+  }
+  const energy = xx + yy;
+  const strength = Math.sqrt(energy / 45);
+  const coherence = Math.hypot(xx - yy, 2 * xy) / Math.max(1, energy);
+  return {
+    angle: Math.atan2(2 * xy, xx - yy) / 2 + Math.PI / 2,
+    strength,
+    confidence: Math.min(1, Math.max(0, (strength - 5) / 18)) * coherence,
+  };
+}
+
+function followEdge(flow, heading) {
+  // Edge tangents have no preferred forward direction.
+  const difference = flow.angle - heading;
+  const turn = Math.atan2(Math.sin(2 * difference), Math.cos(2 * difference)) / 2;
+  return heading + Math.max(-.52, Math.min(.52, turn)) * flow.confidence;
+}
+
+function brushRoute(x, y, angle, length, radius, rhythm) {
+  const panels = 4;
+  const step = length / (2 * panels);
+  const point = [x, y, angle];
+  const route = [point];
+  for (const direction of [-1, 1]) {
+    let px = x;
+    let py = y;
+    let heading = angle;
+    for (let i = 0; i < panels; i++) {
+      const mx = px + Math.cos(heading) * step * direction / 2;
+      const my = py + Math.sin(heading) * step * direction / 2;
+      const flow = edgeFlow(mx, my, radius);
+      heading = followEdge(flow, heading) + rhythm * .045 * direction * (1 - flow.confidence);
+      px += Math.cos(heading) * step * direction;
+      py += Math.sin(heading) * step * direction;
+      if (direction < 0) route.unshift([px, py, heading]);
+      else route.push([px, py, heading]);
+    }
+  }
+  return route;
 }
 
 function locationInTier(tier, index) {
   const row = Math.floor(index / tier.columns);
   const column = index % tier.columns;
-  return [(column + .5) * width / tier.columns, (row + .5) * height / tier.rows];
+  const stagger = tier === tiers[0] ? .27 * ((row % 2) - .5) : 0;
+  return [(column + .5 + stagger) * width / tier.columns, (row + .5) * height / tier.rows];
 }
 
 function sourceIndex(x, y) {
@@ -230,19 +292,17 @@ function newStroke(now) {
   const [r, g, b] = mix || sampled;
   tier.colors.set(sampled, colorSlot);
 
-  const sx = cx * sample.width / width;
-  const sy = cy * sample.height / height;
-  const horizontal = luminosity(sx + 3, sy) - luminosity(sx - 3, sy);
-  const vertical = luminosity(sx, sy + 3) - luminosity(sx, sy - 3);
-  const edge = Math.hypot(horizontal, vertical);
+  const firstCoat = tier === tiers[0];
+  const radius = firstCoat ? 3 : 2;
   const sequence = ++strokeNumber;
   const rhythm = Math.sin(sequence * 2.399);
-  const angle = tier === tiers[0] ? .20 * Math.sin(cy / 110 + cx / 174) :
-    edge > 11 ? Math.atan2(vertical, horizontal) + Math.PI / 2 + rhythm * .19 :
-      .65 * Math.sin(cy / 118 + cx / 145) + rhythm * .35;
-
-  const length = Math.min(tier === tiers[0] ? 92 : edge > 34 ? 37 : 57,
-    tier.length * (.89 + .27 * (rhythm + 1) / 2));
+  const flow = edgeFlow(cx, cy, radius);
+  // In flat areas use a slow, spatially varying direction instead of parallel rows.
+  const grain = Math.atan2(Math.sin(cy / 137 + cx / 198), Math.cos(cx / 121 - cy / 216));
+  const angle = flow.confidence > .16 ? flow.angle + rhythm * .14 * (1 - flow.confidence) :
+    grain + rhythm * .26;
+  const length = Math.min(firstCoat ? (flow.confidence > .55 ? 53 : 65) :
+    flow.strength > 34 ? 37 : 57, tier.length * (.89 + .27 * (rhythm + 1) / 2));
   const diameter = Math.min(maxBrushDiameter, tier.diameter * (.88 + .22 * Math.cos(sequence * 1.7) ** 2));
   const lanes = tier === tiers[0] ? 5 : 3;
   const spacing = diameter / lanes;
@@ -250,11 +310,9 @@ function newStroke(now) {
   return {
     at: now,
     duration: tier === tiers[0] ? 14 : 24 + 8 * Math.abs(rhythm),
-    x: cx + rhythm * diameter * .13,
-    y: cy + Math.cos(sequence * 1.13) * diameter * .13,
-    ux: Math.cos(angle), uy: Math.sin(angle),
-    length, spacing,
-    bend: rhythm * length * .12,
+    route: brushRoute(cx + rhythm * diameter * .13, cy + Math.cos(sequence * 1.13) * diameter * .13,
+      angle, length, radius, rhythm),
+    spacing,
     progress: 0,
     lanes: Array.from({ length: lanes }, (_, i) => ({
       across: (i - (lanes - 1) / 2) * spacing,
@@ -272,22 +330,29 @@ function paintTo(stroke, progress) {
     const to = Math.min(lane.reach, Math.max(0, (progress - lane.lag) / (1 - lane.lag)));
     if (to <= from) continue;
 
+    const segments = stroke.route.length - 1;
     const coordinate = (t, side) => {
-      const along = (t - .5) * stroke.length;
+      const index = Math.min(segments - 1, Math.floor(t * segments));
+      const mix = t * segments - index;
+      const [x, y, a] = stroke.route[index];
+      const [nextX, nextY, nextAngle] = stroke.route[index + 1];
+      const heading = a + (nextAngle - a) * mix;
       const pressure = t < .65 ? 1 + .12 * Math.sin(Math.PI * t / .65) :
         1 - .79 * (t - .65) / .35;
-      const across = lane.across + stroke.bend * (4 * t * (1 - t))
-        + side * stroke.spacing * .55 * pressure;
-      return [stroke.x + along * stroke.ux - across * stroke.uy,
-        stroke.y + along * stroke.uy + across * stroke.ux];
+      const across = lane.across + side * stroke.spacing * .55 * pressure;
+      return [x + (nextX - x) * mix - across * Math.sin(heading),
+        y + (nextY - y) * mix + across * Math.cos(heading)];
     };
-    const mid = (from + to) / 2;
+    const steps = [from];
+    for (let j = Math.floor(from * segments) + 1; j < to * segments; j++) {
+      steps.push(j / segments);
+    }
+    steps.push(to);
     brush.fillStyle = lane.color;
     brush.beginPath();
     brush.moveTo(...coordinate(from, -1));
-    brush.quadraticCurveTo(...coordinate(mid, -1), ...coordinate(to, -1));
-    brush.lineTo(...coordinate(to, 1));
-    brush.quadraticCurveTo(...coordinate(mid, 1), ...coordinate(from, 1));
+    for (let j = 1; j < steps.length; j++) brush.lineTo(...coordinate(steps[j], -1));
+    for (let j = steps.length - 1; j >= 0; j--) brush.lineTo(...coordinate(steps[j], 1));
     brush.closePath();
     brush.fill();
   }
