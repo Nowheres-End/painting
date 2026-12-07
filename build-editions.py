@@ -226,7 +226,7 @@ def harbor(b):
     for i,(x0,y0,x1,y1) in enumerate(sky):
         lift=(8+i%5*5)*max(.18,1-(y0/500)**2)
         d=f'M{x0} {y0}Q{(x0+x1)/2:.1f} {(y0+y1)/2-lift:.1f} {x1} {y1}'
-        b.line(d,['#315881','#3a6191','#4a75a3','#667fa4','#43638b'][i%5],2.4+(i*7)%6,.58+(i%3)*.12)
+        b.line(d,['#315881','#3a6191','#4a75a3','#667fa4','#43638b'][i%5],2.4+(i*7)%6,(.58+(i%3)*.12)*(.55 if 310<x0<507 and y0<400 else 1))
     for i in range(22):
         angle=(i%11)*2*pi/11 + .22*sin(i*2.3)
         radius=51+(i//11)*19+4*sin(i*1.7)
@@ -286,8 +286,8 @@ def garden(b):
                             (362,698,384,442,27),(104,697,74,399,32)]:
         sprig(b,x,y,tx,ty,7,['#456854','#78a073','#557b61','#9c9866'],reach)
     for x,y,size,turn,tilt,opacity in [
-        (47,164,38,-.7,.81,.88),(115,266,29,-1.5,.37,.73),(183,121,27,-.1,.55,.38),
-        (382,174,41,-1.9,.65,.82),(467,268,51,-.5,.95,1),(518,357,30,.3,.45,.72),
+        (47,164,38,-.7,.81,.88),(115,266,29,-1.5,.37,.73),(183,121,27,-.1,.44,.25),
+        (382,174,41,-1.9,.65,.82),(467,268,51,-.5,.95,1),(518,357,30,.3,.31,.67),
     ]:
         b.line(f'M{x-20} 679Q{x+73} {y+183} {x} {y}', '#6b795f',3.1)
         hibiscus(b,x,y,size,turn,tilt,opacity)
@@ -330,7 +330,7 @@ def desert(b):
     ridges=[
         ([(0,438),(88,394),(151,410),(234,404),(320,353),(388,327),(455,337),(540,391)],
          ['#4e436b','#715378','#bd787c']),
-        ([(0,457),(76,401),(133,373),(163,414),(231,448),(311,462),(413,425),(540,467)],
+        ([(0,457),(76,419),(133,407),(163,422),(231,448),(311,462),(413,425),(540,467)],
          ['#493f63','#6c4969','#d48776']),
         ([(0,567),(66,552),(133,507),(222,479),(283,516),(344,542),(441,513),(540,558)],
          ['#574566','#845477','#cc806d']),
@@ -912,15 +912,15 @@ def painted_reflections(slug, bottle_transform, glass_transform, label_scale, st
         y=211+204*t
         x=166-49*max(0,t-.48)/.52 if not side else 217+49*max(0,t-.50)/.50
         mark(bottle,x+r.uniform(-5,10),y,r.uniform(-7,5),r.uniform(7,27),
-             r.choice((shade,ambient,light) if side else (ambient,light,warm)),
-             r.uniform(2.2,5.2),r.uniform(.14,.39))
+             r.choice((shade,shade,ambient) if side else (ambient,light,warm)),
+             r.uniform(3.8,7.8),r.uniform(.23,.52))
     # A cool edge crosses the label from shoulder to heel, with small amber countermarks.
     for i in range(19):
         side=i%3
         x=r.uniform(112,131) if side==0 else r.uniform(264,280)
         y=r.uniform(421,717)
         mark(bottle,x,y,r.uniform(-4,4),r.uniform(7,26),r.choice((shade,ambient,warm)),
-             r.uniform(2.4,5.6),r.uniform(.14,.32))
+             r.uniform(3,7.8),r.uniform(.21,.43))
     for i in range(28):
         side=i%4
         x=r.uniform(122,154) if side==0 else r.uniform(224,269) if side==1 else r.uniform(143,248)
@@ -928,19 +928,29 @@ def painted_reflections(slug, bottle_transform, glass_transform, label_scale, st
         mark(label_marks,x,y,r.uniform(4,11),r.uniform(5,16),
              r.choice((shade,ambient) if side<2 else (warm,ambient,light)),
              r.uniform(1.2,3.4),r.uniform(.11,.29))
-    # Bowl facets arc inward. The broken light below the meniscus is warmer and shorter.
-    for i in range(43):
-        side=i%2
-        t=r.random()
-        y=525+113*t
-        x=317+58*t if not side else 445-54*t
-        mark(bowl,x+r.uniform(-12,13),y,r.uniform(2,8) if not side else r.uniform(-7,-2),
-             r.uniform(6,22),r.choice((light,warm,ambient) if not side else (shade,ambient,light)),
-             r.uniform(1.7,4.8),r.uniform(.23,.62))
-    for i in range(23):
-        x,y=r.uniform(334,417),r.uniform(554,611)
-        mark(bowl,x,y,r.uniform(6,20),r.uniform(-3,2),r.choice((light,shade,warm,ambient)),
-             r.uniform(1.2,3.5),r.uniform(.16,.43))
+    # Curved deposits build the cool wall and the warm liquid as distinct planes.
+    for side,pigment in [(-1,warm),(1,shade),(-1,light),(1,ambient)]:
+        for row in range(11):
+            t=(row+r.uniform(.10,.8))/12
+            y=531+t*111
+            half=66*(1-t*.84)
+            x=382+side*half*r.uniform(.60,.92)
+            dx=-side*r.uniform(6,16)
+            mark(bowl,x,y,dx,r.uniform(8,21),pigment,r.uniform(4.4,8.4),
+                 r.uniform(.34,.58) if side<0 else r.uniform(.27,.48))
+    for row in range(9):
+        t=row/8
+        y=549+t*66
+        half=61-29*t
+        for column in range(4):
+            x=379-half+column*(half*.43)+r.uniform(-3,3)
+            current=r.choice((warm,light,ambient)) if column<2 else r.choice((shade,ambient,warm))
+            mark(bowl,x,y,half*r.uniform(.29,.54),r.uniform(-2.6,3.4),current,
+                 r.uniform(3.4,6.2),r.uniform(.24,.49))
+    # Break the meniscus at the reflection instead of tracing a continuous outline.
+    for x,y,dx,dy,pigment in [(320,550,19,-2,warm),(343,548,26,-1,light),
+                              (372,547,18,1,warm),(404,549,18,3,ambient),(425,553,10,2,shade)]:
+        mark(bowl,x,y,dx,dy,pigment,3.25,.76)
     return finish
 
 
