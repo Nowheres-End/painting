@@ -206,6 +206,59 @@ class BrushStudy:
             y, x = np.unravel_index(np.argmax(nearby.astype(int) + bare.astype(int)), bare.shape)
             self.mark(x0 + x, y0 + y, 7, field, gray, coarse=True)
 
+    def finish_subject(self):
+        # Small accents tie the face, fountain, and glassware to the same lamplight.
+        accents = [
+            ('M353 251Q373 241 399 235','#8c685b',2.2),
+            ('M354 224Q360 213 367 220Q374 230 363 236','#c39150',2.4),
+            ('M375 217Q384 207 392 216Q400 226 389 230','#deb571',2),
+            ('M378 266Q388 260 394 264','#e3a463',2.5),
+            ('M396 269Q404 263 411 269','#6f423b',2.6),
+            ('M401 273q4 -2 7 0','#372a35',1.9),
+            ('M408 273q-1 9 5 11','#f6b477',2.1),
+            ('M407 289q-7 -1 -10 5','#5c383a',2.4),
+            ('M398 306q4 11 10 11','#e1bc8d',2.7),
+            ('M385 283q-2 10 4 15','#ba795b',2.6),
+            ('M353 287q-4 23 -13 38','#bf905c',3.1),
+            ('M345 301q-3 17 -14 30','#875b4e',2.5),
+            ('M413 312q6 15 16 22','#b78458',3),
+            ('M329 357Q338 389 351 403','#c84f44',3.8),
+            ('M426 351Q409 378 405 405','#c54842',3.6),
+            ('M356 409Q370 438 378 465','#993544',3.7),
+            ('M398 425Q383 461 387 487','#452e43',3.4),
+            ('M351 518q-3 27 -16 45','#b64946',3.5),
+            ('M392 526q12 19 26 28','#c24b45',3.2),
+            ('M407 490q8 -8 17 -3','#f2b777',3.2),
+            ('M425 487q8 -1 16 5','#dc955f',2.9),
+            ('M432 495q-1 9 -6 13','#f3aa6b',2.3),
+            ('M420 520q8 5 4 15','#cf9c57',2.8),
+            ('M421 548q2 12 1 25','#cc9d60',2.6),
+            ('M420 610q1 17 0 32','#b48757',2.1),
+            ('M420 658q-1 17 -1 35','#a97953',1.8),
+            ('M420 733q1 16 0 31','#a37f5d',1.4),
+            ('M57 509q0 23 7 34','#f7c994',3.2),
+            ('M57 544q6 33 22 43','#e3b582',2.6),
+            ('M73 588q8 13 7 32','#f0ca94',2.7),
+            ('M56 626q22 8 46 1','#e6bd86',3.2),
+            ('M63 478q16 -9 33 -1','#efc095',2.5),
+            ('M50 503q23 -9 57 -3','#f3ca92',2.3),
+            ('M146 536q4 -8 7 -8l0 -13','#d7aa60',2.3),
+            ('M168 553q2 -9 7 -12l0 -20','#f0c878',2.1),
+            ('M199 550q2 -10 6 -14l0 -15','#e1b26b',2.1),
+            ('M234 554q-1 -12 5 -18l0 -14','#e9b26a',2.3),
+            ('M141 569q-3 20 0 41','#cfa766',2.2),
+            ('M165 566q-4 21 -2 36','#c89c61',2.3),
+            ('M226 568q-4 16 -3 37','#f0bd63',2.4),
+            ('M100 651q17 2 35 0','#e6bc78',2.8),
+            ('M149 655q28 2 52 -1','#d9a76c',2.5),
+            ('M218 653q20 -2 38 -4','#d4a86d',2.5),
+            ('M266 629q6 -12 15 -11','#eab075',3.1),
+        ]
+        for path,pigment,width in accents:
+            color=tuple(int(pigment[i:i+2],16) for i in (1,3,5))
+            self.paths.append((path,color,width,.87))
+        self.layers.append(len(self.paths))
+
     def paint(self):
         portrait = self.photo
         self.photo = self.backdrop()
@@ -236,11 +289,12 @@ class BrushStudy:
             self.layer(radius,count,spacing)
         self.foreground_start = len(self.paths)
         self.photo = portrait
-        for radius,count,spacing in [(16,240,19),(9,270,13),(5,270,9),(2.8,330,5)]:
+        for radius,count,spacing in [(11,265,18),(7,255,12),(4.5,260,8),(2.8,286,5)]:
             self.layer(radius,count,spacing,foreground=True)
         for region,count in [((349,223,436,331),276),((384,463,471,550),72),
                              ((39,429,121,662),89),((133,509,263,666),111)]:
             self.layer(2.05,count,3,region,foreground=True)
+        self.finish_subject()
         assert len(self.paths)==3500
 
 
@@ -283,7 +337,7 @@ def render(study, destination):
     painting.extend([backdrop,foreground])
     painting.append(node('rect',width=WIDTH,height=HEIGHT,fill='url(#portrait-linen)',pointer_events='none'))
     root.append(painting)
-    root.append(node('script',href='paint.js?v=16'))
+    root.append(node('script',href='paint.js?v=17'))
     ET.indent(root)
     destination.write_text(ET.tostring(root,encoding='unicode')+'\n')
 

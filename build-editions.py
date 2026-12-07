@@ -662,6 +662,56 @@ def paint_label(bottle, defs, slug, label, ambient):
     bottle[first:last+1]=[label_area]
 
 
+def finish_still_life(slug, bottle_transform, glass_transform, durations, limit):
+    finish=element('g',aria_label='Final reflections and light')
+    light={
+        'chloris-verte': ('#ead6a5','#aac782','#738e6e'),
+        'boheme-bleue': ('#f5ddb2','#abc9d6','#647da3'),
+        'crimson': ('#f6d2ab','#dba398','#876777'),
+        'detour': ('#ffdaa1','#dbad7b','#a97e69'),
+    }[slug]
+    # Light catches one side of each form while the other edge stays in shadow.
+    bottle_marks=[
+        ('M167 219q-2 8 -2 15',1,2.4),
+        ('M169 244q0 15 1 26',0,2.2),
+        ('M172 283q0 12 -2 24',1,2.8),
+        ('M165 319q-4 10 -12 19',0,2.2),
+        ('M141 363q-9 10 -13 20',1,2.6),
+        ('M121 395q-3 14 -4 23',2,2.1),
+        ('M113 679q-1 18 7 27',1,2.6),
+        ('M122 711q10 9 28 13',0,2.5),
+        ('M155 725q13 4 27 3',1,2),
+        ('M224 727q17 0 29 -6',2,2.8),
+    ]
+    glass_marks=[
+        ('M318 515q14 -6 25 -7',0,2.2),
+        ('M354 505q13 -4 27 -3',1,2.5),
+        ('M329 544q3 12 8 21',0,2.4),
+        ('M343 576q6 14 13 24',1,2.4),
+        ('M360 608q8 10 15 15',0,2),
+        ('M381 641q5 6 9 6',2,2.3),
+        ('M378 674q-1 15 -2 25',1,2),
+        ('M369 720q-3 8 -10 13',0,2.6),
+        ('M331 750q13 5 29 6',1,2.4),
+        ('M369 759q15 1 25 -2',0,2),
+    ]
+    start=limit-sum(durations)
+    durations_iter=iter(durations)
+    for transform, paths in ((bottle_transform,bottle_marks),(glass_transform,glass_marks)):
+        group=element('g',transform=transform)
+        if paths is bottle_marks:
+            group.set('clip-path','url(#bottle)')
+        for path,pigment,width in paths:
+            duration=next(durations_iter)
+            group.append(element('path',d=path,stroke=light[pigment],stroke_width=width,
+                                 opacity='.69' if pigment else '.88',pathLength=1,
+                                 data_start=start,data_duration=duration,**{'class':'mark'}))
+            start+=duration
+        finish.append(group)
+    assert start==limit
+    return finish
+
+
 def scene(source, slug, config):
     title,label,background,seed,bottle_transform,glass_transform,bottle_color,glass_color,description=config
     root=deepcopy(source)
@@ -712,10 +762,14 @@ def scene(source, slug, config):
     garnish=element('g',aria_label='Foreground garnish')
     garnish_brush=Brush(seed+103)
     last_durations=[d for t,d in schedule if t>=first_herb]
-    foreground(garnish_brush,slug,len(last_durations))
-    garnish.extend(fit_marks(garnish_brush,last_durations,first_herb,end,(0,0,0,0),['#ffffff']))
+    final_durations=last_durations[-20:]
+    garnish_durations=last_durations[:-20]
+    foreground(garnish_brush,slug,len(garnish_durations))
+    garnish_end=end-sum(final_durations)
+    garnish.extend(fit_marks(garnish_brush,garnish_durations,first_herb,garnish_end,(0,0,0,0),['#ffffff']))
+    finish=finish_still_life(slug,bottle_transform,glass_transform,final_durations,end)
 
-    art[:]=[children[0],backdrop,bottle,glass,garnish,children[-1]]
+    art[:]=[children[0],backdrop,bottle,glass,garnish,finish,children[-1]]
     named(root,'title').text=title
     named(root,'desc').text=f'A Van Gogh–inspired painting for Nowhere’s End {label}, with {description}.'
     paint_liquid(bottle,defs,slug)

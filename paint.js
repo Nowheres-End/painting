@@ -21,7 +21,7 @@
   })).sort((first, second) => first.order - second.order);
 
   if (strokes.length === 0) return;
-  const playbackDuration = 5 * 60 * 1000;
+  const playbackDuration = 3 * 60 * 1000;
   const playbackParams = new URLSearchParams(location.search);
   const savedTime = Number(playbackParams.get('elapsed'));
   const initialTime = Number.isFinite(savedTime) ? Math.min(playbackDuration, Math.max(0, savedTime)) : 0;
