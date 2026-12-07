@@ -14,6 +14,7 @@ WIDTH, HEIGHT = 540, 960
 GROUND_COLUMNS, GROUND_ROWS = 16, 80
 GROUND_ROWS_PER_BLOCK = 8
 GROUND_COLUMNS_PER_BLOCK = 4
+PORTRAIT_STROKES = 4600
 SVG = 'http://www.w3.org/2000/svg'
 ET.register_namespace('', SVG)
 LINEN = (196, 173, 131)
@@ -373,6 +374,10 @@ class BrushStudy:
             self.layer(radius,count,spacing)
         self.layer(3.3,75,5,(64,105,287,260))
         self.layer(2.7,45,4,(62,285,266,487))
+        # Work back into the largest bare pockets, then develop the cabinet and inset.
+        self.layer(4.2,170,8)
+        self.layer(2.7,100,4,(64,105,287,260))
+        self.layer(2.4,170,4,(62,276,266,512))
         self.finish_room()
         self.foreground_start = len(self.paths)
         self.photo = portrait
@@ -383,8 +388,14 @@ class BrushStudy:
             self.layer(2.05,count,3,region,foreground=True)
         self.layer(3.45,57,5,(304,344,456,592),foreground=True)
         self.layer(2.5,36,4,(38,478,246,656),foreground=True)
+        # Resolve neighboring planes with small strokes before the sharpest glints.
+        self.layer(2.1,100,3,(350,235,430,333),foreground=True)
+        self.layer(3.2,210,5,(302,344,480,606),foreground=True)
+        self.layer(3.8,140,7,(295,608,465,834),foreground=True)
+        self.layer(2.3,150,4,(130,514,257,645),foreground=True)
+        self.layer(2.2,60,4,(43,475,115,635),foreground=True)
         self.finish_subject()
-        assert len(self.paths)==3500
+        assert len(self.paths)==PORTRAIT_STROKES
 
 
 def render(study, destination):
