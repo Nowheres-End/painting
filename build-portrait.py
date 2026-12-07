@@ -1,5 +1,6 @@
 """Build the animated opening portrait from a local reference photograph."""
 from argparse import ArgumentParser
+import json
 from math import atan2, cos, exp, hypot, pi, sin
 from pathlib import Path
 from random import Random
@@ -16,7 +17,7 @@ WIDTH, HEIGHT = 540, 960
 GROUND_COLUMNS, GROUND_ROWS = 16, 80
 GROUND_ROWS_PER_BLOCK = 8
 GROUND_COLUMNS_PER_BLOCK = 4
-PORTRAIT_STROKES = 5833
+PORTRAIT_STROKES = 6121
 SVG = 'http://www.w3.org/2000/svg'
 ET.register_namespace('', SVG)
 LINEN = (196, 173, 131)
@@ -581,6 +582,14 @@ class BrushStudy:
         dab=f'M{x-dx:.1f} {y-dy:.1f}Q{x-dy*.18:.1f} {y+dx*.18:.1f} {x+dx:.1f} {y+dy:.1f}'
         return dab,max(4.8,width*1.21)
 
+    def touch_up_exposed_linen(self):
+        # Local paint matches for exposed seams in the rendered portrait.
+        path=Path(__file__).with_name('portrait-ground-touchups.json')
+        strokes=json.loads(path.read_text())
+        accents=[(f'M{x0} {y0}L{x1} {y1}',color,width)
+                 for x0,y0,x1,y1,width,color in strokes]
+        self.add_accents(accents,opacity=.96)
+
     def paint(self):
         portrait = self.photo
         self.photo = self.backdrop()
@@ -617,6 +626,7 @@ class BrushStudy:
         self.layer(2.4,170,4,(62,276,266,512))
         self.paint_lamplight()
         self.finish_room()
+        self.touch_up_exposed_linen()
         self.foreground_start = len(self.paths)
         self.photo = portrait
         for radius,count,spacing in [(10,203,17),(6.8,227,12),(4.5,205,8),(2.8,243,5)]:
