@@ -728,6 +728,7 @@ def paint_label(bottle, defs, slug, label, ambient):
         cursor+=count
     assert cursor==len(timeline)
     bottle[first:last+1]=[label_area]
+    return 164/width,278/height
 
 
 def finish_still_life(slug, bottle_transform, glass_transform, durations, limit):
@@ -777,6 +778,77 @@ def finish_still_life(slug, bottle_transform, glass_transform, durations, limit)
             start+=duration
         finish.append(group)
     assert start==limit
+    return finish
+
+
+def painted_reflections(slug, bottle_transform, glass_transform, label_scale, start, seed):
+    """Build broken reflections with the colors of each room and its light source."""
+    r=Random(seed+222)
+    warm,light,shade,ambient={
+        'chloris-verte': ('#d4bb77','#b7ceb0','#344a44','#7b995b'),
+        'boheme-bleue': ('#e7c38e','#aac5dd','#3d4b6c','#7592b5'),
+        'crimson': ('#eebc9c','#d5a591','#563746','#9a676e'),
+        'detour': ('#ffd28c','#e6ac8b','#594664','#b28280'),
+    }[slug]
+    finish=element('g',aria_label='Reflected light on glass and label')
+    bottle=element('g',transform=bottle_transform,clip_path='url(#bottle)')
+    label=element('g',transform=bottle_transform,clip_path='url(#bottle)')
+    sx,sy=label_scale
+    label_frame=element('g',transform=f'translate(111 439) scale({sx} {sy})',
+                        clip_path='url(#label-die-cut)')
+    bowl=element('g',transform=glass_transform,clip_path='url(#bowl)')
+    finish.extend((bottle,label,bowl))
+    label.append(label_frame)
+    # Clip in the same coordinates as the actual die cut while drawing in bottle units.
+    label_marks=element('g',transform=f'scale({1/sx} {1/sy}) translate(-111 -439)')
+    label_frame.append(label_marks)
+
+    def mark(group,x,y,dx,dy,pigment,width,opacity):
+        nonlocal start
+        bend=r.uniform(-.24,.24)
+        d=(f'M{x:.1f} {y:.1f}q{dx*.52-dy*bend:.1f} {dy*.52+dx*bend:.1f} {dx:.1f} {dy:.1f}')
+        duration=310+r.randrange(120)
+        group.append(element('path',d=d,stroke=pigment,stroke_width=f'{width:.2f}',
+                             opacity=f'{opacity:.2f}',pathLength=1,data_start=start,
+                             data_duration=duration,**{'class':'mark'}))
+        start+=duration
+
+    # Near and far sides of the shoulder turn in opposite values, with a clear center.
+    for i in range(31):
+        side=i%2
+        t=r.random()
+        y=211+204*t
+        x=166-49*max(0,t-.48)/.52 if not side else 217+49*max(0,t-.50)/.50
+        mark(bottle,x+r.uniform(-5,10),y,r.uniform(-7,5),r.uniform(7,27),
+             r.choice((shade,ambient,light) if side else (ambient,light,warm)),
+             r.uniform(2.2,5.2),r.uniform(.14,.39))
+    # A cool edge crosses the label from shoulder to heel, with small amber countermarks.
+    for i in range(19):
+        side=i%3
+        x=r.uniform(112,131) if side==0 else r.uniform(264,280)
+        y=r.uniform(421,717)
+        mark(bottle,x,y,r.uniform(-4,4),r.uniform(7,26),r.choice((shade,ambient,warm)),
+             r.uniform(2.4,5.6),r.uniform(.14,.32))
+    for i in range(28):
+        side=i%4
+        x=r.uniform(122,154) if side==0 else r.uniform(224,269) if side==1 else r.uniform(143,248)
+        y=r.uniform(444,705)
+        mark(label_marks,x,y,r.uniform(4,11),r.uniform(5,16),
+             r.choice((shade,ambient) if side<2 else (warm,ambient,light)),
+             r.uniform(1.2,3.4),r.uniform(.11,.29))
+    # Bowl facets arc inward. The broken light below the meniscus is warmer and shorter.
+    for i in range(43):
+        side=i%2
+        t=r.random()
+        y=525+113*t
+        x=317+58*t if not side else 445-54*t
+        mark(bowl,x+r.uniform(-12,13),y,r.uniform(2,8) if not side else r.uniform(-7,-2),
+             r.uniform(6,22),r.choice((light,warm,ambient) if not side else (shade,ambient,light)),
+             r.uniform(1.7,4.8),r.uniform(.23,.62))
+    for i in range(23):
+        x,y=r.uniform(334,417),r.uniform(554,611)
+        mark(bowl,x,y,r.uniform(6,20),r.uniform(-3,2),r.choice((light,shade,warm,ambient)),
+             r.uniform(1.2,3.5),r.uniform(.16,.43))
     return finish
 
 
@@ -845,8 +917,11 @@ def scene(source, slug, config):
     named(root,'desc').text=f'A Van Gogh–inspired painting for Nowhere’s End {label}, with {description}.'
     paint_liquid(bottle,defs,slug)
     directional_light(bottle,glass)
-    paint_label(bottle,defs,slug,label,bottle_color)
-    assert len([e for e in root.iter() if e.get('data-start') is not None])==3500+added_strokes
+    label_scale=paint_label(bottle,defs,slug,label,bottle_color)
+    reflections=painted_reflections(slug,bottle_transform,glass_transform,label_scale,end,seed)
+    art.insert(len(art)-1,reflections)
+    reflected_marks=sum(e.get('data-start') is not None for e in reflections.iter())
+    assert sum(e.get('data-start') is not None for e in root.iter())==3500+added_strokes+reflected_marks
     result=ET.tostring(root,encoding='unicode').replace(' />','/>')
     (HERE/f'{slug}.svg').write_text(result+'\n')
 
