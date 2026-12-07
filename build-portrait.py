@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 from palette_order import palette_walk, value
+from stroke_flow import trace_stroke, turn_toward
 
 WIDTH, HEIGHT = 540, 960
 GROUND_COLUMNS, GROUND_ROWS = 16, 80
@@ -122,6 +123,20 @@ class BrushStudy:
             return atan2(y-208,x-44)+pi/2
         return .42*sin(x/102+y/145)+.37*cos(y/85)
 
+    def edge_tangent(self, gray, x, y, radius):
+        xx=xy=yy=0
+        for oy in (-radius,0,radius):
+            for ox in (-radius,0,radius):
+                sx,sy=x+ox,y+oy
+                gx=self.sample(gray,sx+1,sy)-self.sample(gray,sx-1,sy)
+                gy=self.sample(gray,sx,sy+1)-self.sample(gray,sx,sy-1)
+                xx+=gx*gx
+                xy+=gx*gy
+                yy+=gy*gy
+        coherence=hypot(xx-yy,2*xy)/max(1,xx+yy)
+        strength=max(0,min(1,(((xx+yy)/9)**.5-2)/12))
+        return atan2(2*xy,xx-yy)/2+pi/2,coherence*strength
+
     def mark(self, x, y, radius, field, gray, coarse=False, mix=None):
         r = self.random
         gx = float(self.sample(gray,x+radius*.65,y))-float(self.sample(gray,x-radius*.65,y))
@@ -147,14 +162,16 @@ class BrushStudy:
             direction = atan2(gy,gx)+pi/2+r.uniform(-.22,.22)
         else:
             direction = self.material_direction(x,y)
-        ux,uy=cos(direction),sin(direction)
         length=min(41.4, radius*r.uniform(2.4,3.65))
         if coarse:
             length=r.uniform(38,41.4) if radius == 16 else r.uniform(18,29)
-        x0,y0=x-ux*length*.52,y-uy*length*.52
-        x1,y1=x+ux*length*.48,y+uy*length*.48
-        bend=r.uniform(-.07,.07)*length if coarse else r.uniform(-.29,.29)*length
-        xq,yq=x-uy*bend,y+ux*bend
+
+        def flow(px,py):
+            tangent,weight=self.edge_tangent(gray,px,py,max(1.5,radius*.24))
+            return tangent,weight*(.5 if coarse else .9)
+
+        heading=turn_toward(direction,*flow(x,y))
+        points=trace_stroke(x,y,heading,length,flow)
         width=min(13.15, radius*r.uniform(1.35,2.02)) if coarse else radius*r.uniform(1.35,2.02)
         opacity=.91 if coarse else r.uniform(.88,1)
         pigment=self.sample(field,x,y)
@@ -168,12 +185,9 @@ class BrushStudy:
         ):
             lamplight = max(0, min(1, (float(pigment.mean()) - 120) / 95))
             color = tuple(min(255, round(v + lamplight*bias)) for v,bias in zip(color,(21,11,0)))
-        painted=f'M{x0:.2f} {y0:.2f}Q{xq:.2f} {yq:.2f} {x1:.2f} {y1:.2f}'
+        painted='M'+'L'.join(f'{px:.2f} {py:.2f}' for px,py in points)
         self.paths.append((painted,color,width,opacity))
 
-        points=[((1-t)**2*x0+2*(1-t)*t*xq+t*t*x1,
-                 (1-t)**2*y0+2*(1-t)*t*yq+t*t*y1)
-                for t in (i/6 for i in range(7))]
         self.composite.line(points,fill=color,width=max(1,round(width)),joint='curve')
         if not coarse:
             for xx,yy in (points[0],points[-1]):

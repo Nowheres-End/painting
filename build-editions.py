@@ -7,6 +7,7 @@ import re
 from xml.etree import ElementTree as ET
 
 from palette_order import palette_walk, value
+from stroke_flow import trace_stroke, turn_toward
 
 SVG = 'http://www.w3.org/2000/svg'
 ET.register_namespace('', SVG)
@@ -125,6 +126,62 @@ def grain(b, count, near, palette, low=670, high=959):
                palette[i%len(palette)],2.1+i%4*.85,.65+t*.17)
 
 
+# Guide points lie along the existing painted forms, in canvas coordinates.
+TREE_CONTOURS = [
+    [(-36,12),(-6,250),(18,463),(39,695)],
+    [(35,0),(42,231),(67,446),(93,695)],
+    [(162,42),(150,247),(126,472),(110,695)],
+    [(187,-35),(205,218),(215,453),(235,695)],
+    [(392,-19),(373,200),(354,425),(332,695)],
+    [(454,1),(448,226),(433,457),(419,695)],
+    [(558,-26),(544,207),(518,444),(494,695)],
+    [(205,396),(158,304),(107,248),(43,203)],
+    [(352,418),(397,296),(448,219),(510,184)],
+]
+GARDEN_CONTOURS = [
+    [(27,690),(67,482),(79,283),(47,164)],
+    [(96,690),(132,536),(147,354),(115,266)],
+    [(157,690),(218,442),(220,244),(183,121)],
+    [(362,696),(407,468),(430,284),(382,174)],
+    [(447,690),(495,528),(511,376),(467,268)],
+    [(496,690),(536,530),(518,357)],
+]
+HARBOR_CONTOURS = [
+    [(-20,462),(140,471),(287,468),(425,473),(560,466)],
+    [(-10,507),(148,517),(299,511),(432,519),(560,509)],
+    [(-12,569),(154,578),(319,564),(560,575)],
+]
+RIDGE_CONTOURS = [
+    [(0,438),(88,394),(151,410),(234,404),(320,353),(388,327),(455,337),(540,391)],
+    [(0,457),(76,419),(133,407),(163,422),(231,448),(311,462),(413,425),(540,467)],
+    [(0,567),(66,552),(133,507),(222,479),(283,516),(344,542),(441,513),(540,558)],
+    [(428,437),(465,471),(457,520),(434,567),(462,661)],
+]
+
+
+def landscape_flow(motif, x, y, fallback):
+    contours = {'woods': TREE_CONTOURS, 'water': HARBOR_CONTOURS,
+                'garden': GARDEN_CONTOURS, 'desert': RIDGE_CONTOURS}[motif]
+    nearest = 56**2
+    angle = fallback
+    for contour in contours:
+        for (ax,ay),(bx,by) in zip(contour,contour[1:]):
+            dx,dy=bx-ax,by-ay
+            t=max(0,min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)))
+            distance=(x-ax-dx*t)**2+(y-ay-dy*t)**2
+            if distance<nearest:
+                nearest=distance
+                angle=atan2(dy,dx)
+    weight=max(0,1-nearest**.5/56)*.85
+    if motif in ('water','desert'):
+        cx,cy,radius = (144,188,62) if motif=='water' else (369,203,77)
+        dx,dy=x-cx,(y-cy)*1.13
+        halo=max(0,1-abs((dx*dx+dy*dy)**.5-radius)/radius)*.78
+        if halo>weight:
+            return atan2(dy,dx)+pi/2,halo
+    return angle,weight
+
+
 def underpaint(brush, palette, motif):
     """Build the ground by pigment, working across neighboring patches."""
     r=brush.random
@@ -157,17 +214,21 @@ def underpaint(brush, palette, motif):
                         angle=.19*sin(x/93-h*3.4)
                     mix=max(0,min(len(colors)-1,round(h*(len(colors)-1))))
                     reach=r.uniform(41,43)
-                    dx=cos(angle)*reach/2
-                    dy=sin(angle)*reach/2
-                    curve=r.uniform(-2.8,2.8)
-                    strokes.append((mix,x,y,dx,dy,curve,r.uniform(20,22)))
+                    angle+=r.uniform(-.12,.12)
+                    strokes.append((mix,x,y,angle,reach,r.uniform(21.5,24.5)))
             for i in palette_walk([stroke[0] for stroke in strokes],4,key=lambda j:value(colors[j])):
-                mix,x,y,dx,dy,curve,width=strokes[i]
+                mix,x,y,angle,reach,width=strokes[i]
+                def flow(px,py):
+                    tangent,weight=landscape_flow(motif,px,py,angle)
+                    # Keep adjacent ground passes overlapping. The later marks
+                    # can turn fully into the narrower contour.
+                    return turn_toward(angle,tangent,.85),weight
+                heading=turn_toward(angle,*flow(x,y))
+                route=trace_stroke(x,y,heading,reach,flow)
                 if i%2:
-                    dx,dy=-dx,-dy
+                    route.reverse()
                 pigment='#'+''.join(f'{channel:02x}' for channel in colors[mix])
-                brush.line(f'M{x-dx:.1f} {y-dy:.1f}Q{x:.1f} {y+curve:.1f} {x+dx:.1f} {y+dy:.1f}',
-                           pigment,width)
+                brush.line(trace(route),pigment,width)
                 brush.paths[-1].set('data-paint-order','fixed')
     brush.underpaint_count=len(brush.paths)
 
@@ -373,6 +434,7 @@ def desert(b):
 def landscape_hatching(slug, brush):
     """Lay short loaded marks along the forms already blocked into the landscape."""
     r = brush.random
+    motif={'chloris-verte':'woods','boheme-bleue':'water','crimson':'garden','detour':'desert'}[slug]
 
     def passage(count, bounds, palette, direction, length=(13,37), width=(2.5,6.5)):
         left, top, right, bottom = bounds
@@ -385,10 +447,12 @@ def landscape_hatching(slug, brush):
         for paint,x,y in sorted(marks):
             angle = direction(x,y) + r.uniform(-.18,.18)
             reach = r.uniform(*length)
-            dx,dy = reach*cos(angle),reach*sin(angle)
-            bend = r.uniform(-.22,.22)
-            brush.line(f'M{x:.1f} {y:.1f}q{dx*.5-dy*bend:.1f} {dy*.5+dx*bend:.1f} '
-                       f'{dx:.1f} {dy:.1f}',palette[paint],r.uniform(*width),r.uniform(.48,.89))
+            def flow(px,py):
+                tangent,weight=landscape_flow(motif,px,py,direction(px,py))
+                return tangent,max(.38,weight)
+            heading=turn_toward(angle,*flow(x,y))
+            brush.line(trace(trace_stroke(x,y,heading,reach,flow)),
+                       palette[paint],r.uniform(*width),r.uniform(.48,.89))
 
     if slug == 'chloris-verte':
         def branch(x,y):

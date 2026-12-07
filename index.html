@@ -61,7 +61,7 @@
     </svg>
     <div id="canvas-gesture" aria-hidden="true"></div>
     <noscript>
-      <iframe src="absinthe-keeper.svg?v=61#still" title="The Absinthe Keeper" tabindex="-1"></iframe>
+      <iframe src="absinthe-keeper.svg?v=62#still" title="The Absinthe Keeper" tabindex="-1"></iframe>
     </noscript>
   </main>
   <script>
@@ -96,7 +96,7 @@
     function showEdition(unpeel = false) {
       const [slug, title] = editions[editionIndex];
       const {elapsed} = canvases[editionIndex];
-      const source = new URL(slug + '.svg?v=61', document.baseURI);
+      const source = new URL(slug + '.svg?v=62', document.baseURI);
       if (elapsed > 0) source.searchParams.set('elapsed', elapsed.toFixed(3));
       if (unpeel) source.searchParams.set('wait', '1');
       holdTimer = undefined;
