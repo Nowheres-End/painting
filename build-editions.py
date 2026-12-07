@@ -1,6 +1,6 @@
 """Compose the harbor, garden, and desert editions from the painted bottle and glass."""
 from copy import deepcopy
-from math import atan2, cos, pi, sin
+from math import atan2, cos, exp, pi, sin
 from pathlib import Path
 from random import Random
 import re
@@ -125,43 +125,55 @@ def grain(b, count, near, palette, low=670, high=959):
                palette[i%len(palette)],2.1+i%4*.85,.65+t*.17)
 
 
-def underpaint(brush, palette):
-    # Mix discrete colors for the first coat; the contours determine where each
-    # mix goes, and connected areas are painted before the brush changes color.
-    def row_height(x, row):
-        return 2+row*62 + 8*sin(x/126+row*.19) + 3*sin(x/67+row*.13)
-
-    row_count=12
-    column_count=12
+def underpaint(brush, palette, motif):
+    """Build the ground by pigment, working across neighboring patches."""
+    r=brush.random
     colors=[tuple(int(color[i:i+2],16) for i in (1,3,5)) for color in palette]
-    # Intermediate mixtures keep adjoining masses from reading as stepped tiles.
-    colors = [tuple(round(a+(b-a)*step/4) for a,b in zip(left,right))
-              for left,right in zip(colors,colors[1:]) for step in range(4)] + colors[-1:]
-    mixes=[]
-    for row in range(row_count):
-        for column in range(column_count):
-            x,y=column/11,row/11
-            horizon=y + .17*sin(x*pi*1.6+y*2.5) - .08*cos(y*5-x*4)
-            mixes.append(max(0,min(len(palette)-1,round(horizon*(len(palette)-1)))))
-
-    previous=None
-    for cell in palette_walk(mixes,column_count,key=lambda i:value(colors[i])):
-        row,column=divmod(cell,column_count)
-        x=-2+column*544/(column_count-1)
-        half=21.45+.32*sin(column*1.36+row*.51)
-        reverse=previous is not None and column<previous
-        start,end=(x+half,x-half) if reverse else (x-half,x+half)
-        y=row_height(x,row)
-        d=f'M{start:.2f} {row_height(start,row):.2f}Q{x:.2f} {y:.2f} {end:.2f} {row_height(end,row):.2f}'
-        pigment = '#'+''.join(f'{channel:02x}' for channel in colors[mixes[cell]])
-        brush.line(d,pigment,82+2*sin(column*.85+row*.49))
-        brush.paths[-1].set('data-paint-order','fixed')
-        previous=column
-    brush.underpaint_count=row_count*column_count
+    colors=[tuple(round(a+(b-a)*step/6) for a,b in zip(left,right))
+            for left,right in zip(colors,colors[1:]) for step in range(6)] + colors[-1:]
+    for top in range(0,52,8):
+        columns=range(0,16,4)
+        if top//8%2:
+            columns=reversed(columns)
+        for left in columns:
+            strokes=[]
+            for row in range(top,min(top+8,52)):
+                for column in range(left,left+4):
+                    x=column*36+3*sin(row*1.9+column*.58)+r.uniform(-2,2)
+                    y=row*14.4+4*sin(x/100+row*.2)+r.uniform(-2,2)
+                    h=y/735
+                    if motif=='woods':
+                        h+=.11*sin(x/98+h*1.6)
+                        angle=.17*sin(x/58+y/118)
+                    elif motif=='water':
+                        h+=.075*cos(x/126-h*8)
+                        angle=.23*sin(x/100-y/120)*max(0,1-h)
+                    elif motif=='garden':
+                        h+=.09*cos(x/103+y/143)
+                        angle=.17*cos(x/96+y/126)
+                    else:
+                        glow=exp(-((x-369)/185)**2-((y-258)/188)**2)
+                        h+=.22*glow+.05*sin(x/128+h*2.6)
+                        angle=.19*sin(x/93-h*3.4)
+                    mix=max(0,min(len(colors)-1,round(h*(len(colors)-1))))
+                    reach=r.uniform(41,43)
+                    dx=cos(angle)*reach/2
+                    dy=sin(angle)*reach/2
+                    curve=r.uniform(-2.8,2.8)
+                    strokes.append((mix,x,y,dx,dy,curve,r.uniform(20,22)))
+            for i in palette_walk([stroke[0] for stroke in strokes],4,key=lambda j:value(colors[j])):
+                mix,x,y,dx,dy,curve,width=strokes[i]
+                if i%2:
+                    dx,dy=-dx,-dy
+                pigment='#'+''.join(f'{channel:02x}' for channel in colors[mix])
+                brush.line(f'M{x-dx:.1f} {y-dy:.1f}Q{x:.1f} {y+curve:.1f} {x+dx:.1f} {y+dy:.1f}',
+                           pigment,width)
+                brush.paths[-1].set('data-paint-order','fixed')
+    brush.underpaint_count=len(brush.paths)
 
 
 def glade(b):
-    underpaint(b,['#172e35','#1b393c','#224444','#254f48','#315a4b'])
+    underpaint(b,['#172e35','#1b393c','#224444','#254f48','#315a4b'],'woods')
     trees=[(-36,12,39,34),(35,0,93,25),(162,42,110,13),(187,-35,235,31),
            (392,-19,332,29),(454,1,419,17),(558,-26,494,36)]
     for i,(x,top,foot,width) in enumerate(trees):
@@ -203,7 +215,7 @@ def glade(b):
 
 
 def harbor(b):
-    underpaint(b,['#202e56','#233b66','#263962','#2f4d75'])
+    underpaint(b,['#202e56','#233b66','#263962','#2f4d75'],'water')
     # Wind wraps around the crescent, opening into longer arcs above the harbor.
     sky=[(-38,22,122,70),(22,64,145,100),(149,91,229,77),(263,112,371,66),
          (-5,135,63,139),(183,151,260,107),(296,181,395,116),(399,133,532,82),
@@ -258,7 +270,7 @@ def harbor(b):
 
 
 def garden(b):
-    underpaint(b,['#30263d','#3d293e','#492c43','#533243'])
+    underpaint(b,['#30263d','#3d293e','#492c43','#533243'],'garden')
     # Tilt foliage marks along the stems, away from the flowers' radial curves.
     knots=[(42,282,-1),(98,350,1),(166,234,-1),(313,210,1),(380,285,-1),
            (421,402,1),(481,441,-1)]
@@ -289,7 +301,7 @@ def garden(b):
 
 def desert(b):
     underpaint(b,['#252951','#353458','#5b4166','#a25b6b','#ca7765','#de945d',
-                  '#e8aa63','#be7157','#935257','#674359'])
+                  '#e8aa63','#be7157','#935257','#674359'],'desert')
     r=b.random
     sun_x,sun_y=369,203
 
@@ -881,14 +893,20 @@ def scene(source, slug, config):
     }
     centers, shadow, highlights = floor_finishes[slug]
     durations = [d for t,d in schedule if t<first_detail]
+    # The source used 144 marks for its coarse ground. The other slots still
+    # belong to the scene's structural strokes, floor marks, and contact shadows.
+    old_ground_slots=144
+    detail_durations=durations[old_ground_slots:]
     patch_time=round(first_detail*.47)
     patch_count=brush.underpaint_count
-    brush.flecks(len(durations)-len(brush.paths)-12,(0,693,498,956),highlights,(1,3),(6,23))
+    ground_strokes_added=patch_count-old_ground_slots
+    brush.flecks(len(detail_durations)-(len(brush.paths)-patch_count)-12,
+                 (0,693,498,956),highlights,(1,3),(6,23))
     before_hatching=len(brush.paths)
     landscape_hatching(slug,brush)
     added_strokes=len(brush.paths)-before_hatching
-    durations=(scale_times(durations[:patch_count],patch_time) +
-               scale_times(durations[patch_count:]+[410]*added_strokes,first_detail-patch_time))
+    durations=(scale_times([410]*patch_count,patch_time) +
+               scale_times(detail_durations+[410]*added_strokes,first_detail-patch_time))
     contact_shadows(brush,centers,shadow)
     paths = fit_marks(brush,durations,0,first_detail,(0,0,0,0),highlights)
     bristle_masks(defs,paths)
@@ -921,7 +939,7 @@ def scene(source, slug, config):
     reflections=painted_reflections(slug,bottle_transform,glass_transform,label_scale,end,seed)
     art.insert(len(art)-1,reflections)
     reflected_marks=sum(e.get('data-start') is not None for e in reflections.iter())
-    assert sum(e.get('data-start') is not None for e in root.iter())==3500+added_strokes+reflected_marks
+    assert sum(e.get('data-start') is not None for e in root.iter())==3500+ground_strokes_added+added_strokes+reflected_marks
     result=ET.tostring(root,encoding='unicode').replace(' />','/>')
     (HERE/f'{slug}.svg').write_text(result+'\n')
 
