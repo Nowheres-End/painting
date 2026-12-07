@@ -505,6 +505,74 @@ def foreground(b, kind, count):
         b.flecks(count-len(b.paths),(72,832,390,946),['#91604c','#ca935c','#e2ab70'],(1.1,2.5),(6,19))
 
 
+def accent_still_life(slug, seed):
+    marks=Brush(seed+603)
+    r=marks.random
+    if slug=='chloris-verte':
+        # Slender olive leaves flash silver as the sprig turns into the light.
+        for x,y,tx,ty in [(359,933,504,823),(372,932,514,875)]:
+            bend=(x+tx)*.48
+            marks.line(f'M{x} {y}Q{bend:.1f} {y-44} {tx} {ty}','#7b8050',2.8)
+            for i in range(1,9):
+                t=i/9
+                sx=x+(tx-x)*t
+                sy=y+(ty-y)*t-13*sin(pi*t)
+                for side in (-1,1):
+                    dx=r.uniform(11,23)*side+7
+                    dy=-r.uniform(10,23)
+                    color=r.choice(['#496e52','#6f906a','#a1ad76','#c6c08a'])
+                    marks.line(f'M{sx:.1f} {sy:.1f}q{dx*.63:.1f} {dy*.12:.1f} {dx:.1f} {dy:.1f}',
+                               color,r.uniform(2.3,5.2),.87)
+        for x,y in [(426,883),(451,880),(483,858)]:
+            marks.line(f'M{x} {y}q3 -7 10 -9','#3e5142',7)
+            marks.line(f'M{x+3} {y-2}q2 -3 5 -4','#a3a574',1.9)
+    elif slug=='boheme-bleue':
+        # The ochre curl catches the moonlight against a few strokes of cobalt glaze.
+        for cx,cy,rx,ry,a0,a1 in [(169,876,51,16,.2,2.88),(167,878,61,23,.34,2.92),
+                                   (168,883,57,25,.48,2.56),(168,871,59,19,3.20,5.9)]:
+            for j in range(8):
+                angle=a0+(a1-a0)*(j+r.uniform(-.13,.13))/8
+                marks.ring(cx,cy,rx+r.uniform(-2,2),ry+r.uniform(-1.5,1.5),
+                           r.choice(['#8bb1c4','#bad0ca','#547cab','#6f96b6']),
+                           r.uniform(1.7,4.7),angle,angle+r.uniform(.20,.4))
+        for i in range(9):
+            x,y=138+i*6+r.uniform(-2,2),897+i%3
+            marks.line(f'M{x:.1f} {y}q7 1 15 -1',r.choice(['#375271','#5d7e9f','#9ca99d']),2.4,.73)
+        for x,y in [(143,861),(156,854),(182,856),(193,865)]:
+            marks.line(f'M{x} {y}q3 -2 7 1','#f6d393',2.8,.94)
+    elif slug=='crimson':
+        # Paint a face-up flower and curled loose petals with red against green.
+        cx,cy=419,886
+        marks.line('M350 933Q382 907 416 888','#74815d',3.6)
+        marks.line('M380 913q-11 -14 -32 -13','#8b9564',5.3,.9)
+        marks.line('M390 901q12 3 24 16','#627c62',5.2,.87)
+        hibiscus(marks,cx,cy,33,-.71,.56,.94)
+        for x,y,dx,dy in [(454,924,13,-8),(483,904,15,-3),(385,861,-13,-7),(442,847,10,-11)]:
+            for i in range(4):
+                marks.line(f'M{x+i*1.7:.1f} {y+i*1.6:.1f}q{dx*.65:.1f} {dy-6+i:.1f} {dx} {dy}',
+                           ['#973849','#c34a54','#d56563','#f0907a'][i],3.5-i*.42,.86)
+    else:
+        # A fallen sunflower head warms the foreground beneath the violet mesas.
+        cx,cy=435,911
+        marks.line('M360 949Q398 931 434 911','#687759',4.9,.9)
+        marks.line('M389 935q-8 -16 -27 -17','#8c8a59',6.2,.92)
+        for i in range(18):
+            a=i*2*pi/18+r.uniform(-.10,.10)
+            dx,dy=cos(a),sin(a)*.67
+            x,y=cx+dx*13,cy+dy*13
+            reach=r.uniform(15,26)
+            marks.line(f'M{x:.1f} {y:.1f}q{dx*reach*.61-dy*4:.1f} {dy*reach*.58+dx*4:.1f} '
+                       f'{dx*reach:.1f} {dy*reach:.1f}',
+                       r.choice(['#e9b75a','#ffd47e','#d89445','#c97846']),r.uniform(3.6,6.4))
+        for i in range(28):
+            a=i*2.39996
+            reach=13*(i/28)**.5
+            x,y=cx+cos(a)*reach,cy+sin(a)*reach*.68
+            marks.line(f'M{x:.1f} {y:.1f}q1.3 -1.4 3.2 -1',
+                       r.choice(['#684744','#8f5a40','#ac7147','#c9904e']),r.uniform(2.6,4.4))
+    return marks
+
+
 EDITIONS = {
     'chloris-verte': ('The Green Hour','Chloris Verte',glade,13,'translate(-14 14) scale(1.03 .99)',
                       'translate(10 52) scale(.96 .94)','#608260','#738f66',
@@ -950,8 +1018,16 @@ def scene(source, slug, config):
     label_scale=paint_label(bottle,defs,slug,label,bottle_color)
     reflections=painted_reflections(slug,bottle_transform,glass_transform,label_scale,end,seed)
     art.insert(len(art)-1,reflections)
+    ornaments=accent_still_life(slug,seed)
+    ornaments_start=max(int(e.get('data-start'))+int(e.get('data-duration'))
+                        for e in reflections.iter() if e.get('data-start') is not None)
+    ornaments_duration=[350]*len(ornaments.paths)
+    ornament_group=element('g',aria_label='Hand-painted still-life details')
+    ornament_group.extend(fit_marks(ornaments,ornaments_duration,ornaments_start,
+                                    ornaments_start+sum(ornaments_duration),(0,0,0,0),[]))
+    art.insert(len(art)-1,ornament_group)
     reflected_marks=sum(e.get('data-start') is not None for e in reflections.iter())
-    assert sum(e.get('data-start') is not None for e in root.iter())==3500+ground_strokes_added+added_strokes+reflected_marks
+    assert sum(e.get('data-start') is not None for e in root.iter())==3500+ground_strokes_added+added_strokes+reflected_marks+len(ornaments.paths)
     result=ET.tostring(root,encoding='unicode').replace(' />','/>')
     (HERE/f'{slug}.svg').write_text(result+'\n')
 
