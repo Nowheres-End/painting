@@ -652,16 +652,16 @@ def accent_still_life(slug, seed):
 
 EDITIONS = {
     'chloris-verte': ('The Green Hour','Chloris Verte',glade,13,'translate(-14 14) scale(1.03 .99)',
-                      'translate(10 52) scale(.96 .94)','#608260','#738f66',
+                      'translate(10 52) scale(.96 .94)','#608260','#81a77e',
                       'a firefly glade framed by wormwood and lemon balm'),
     'boheme-bleue': ('The Blue Harbor', 'Bohème Bleue', harbor, 24, 'translate(254 -13) scale(.88 .97)',
-                    'translate(-248 89) scale(.98 .89)', '#52738e', '#556f85',
+                    'translate(-248 89) scale(.98 .89)', '#52738e', '#537aa5',
                     'a harbor under a blue midnight sky, framed by Florence fennel umbels'),
     'crimson': ('The Crimson Garden', 'Crimson', garden, 51, 'translate(-65 11) scale(1.18 1.02)',
-                'translate(98 177) scale(.84 .79)', '#7a4b58', '#956079',
+                'translate(98 177) scale(.84 .79)', '#7a4b58', '#a56b83',
                 'hibiscus and rosehips blooming at dusk'),
     'detour': ('The Long Road', 'Detour', desert, 87, 'translate(-50 142) scale(.98 .86)',
-               'translate(-32 199) scale(1.03 .76)', '#996043', '#b1845c',
+               'translate(-32 199) scale(1.03 .76)', '#996043', '#ce955f',
                'a sunset over violet mesas and a winding road, with rosemary and curls of citrus peel'),
 }
 
@@ -880,6 +880,18 @@ def paint_label(bottle, defs, slug, label, ambient):
     width,height=float(trace.get('width')),float(trace.get('height'))
     art=element('g',id='bottle-label',clip_path='url(#label-die-cut)',
                 transform=f'translate(111 439) scale({164/width:.6f} {278/height:.6f})')
+    # Let the die cut recede at the bottle's turning edges. The central printed
+    # field stays opaque so the lettering remains legible.
+    veil=element('linearGradient',id='label-edge-light')
+    left,right={'chloris-verte':(.67,.41),'boheme-bleue':(.74,.38),
+                'crimson':(.49,.64),'detour':(.37,.73)}[slug]
+    for offset,opacity in [(0,left),(.055,.90),(.12,1),(.88,1),(.95,.86),(1,right)]:
+        veil.append(element('stop',offset=offset,stop_color='#fff',stop_opacity=opacity))
+    edge_mask=element('mask',id='label-edge-opacity',maskUnits='userSpaceOnUse',
+                      x=0,y=0,width=width,height=height,style='mask-type:alpha')
+    edge_mask.append(element('rect',width=width,height=height,fill='url(#label-edge-light)'))
+    defs.extend((veil,edge_mask))
+    art.set('mask','url(#label-edge-opacity)')
     label_area.append(art)
     bounds=[label_patch_bounds(path) for path in paths]
     areas=[(x1-x0)*(y1-y0) for x0,y0,x1,y1 in bounds]
@@ -1034,6 +1046,81 @@ def painted_reflections(slug, bottle_transform, glass_transform, label_scale, st
     return finish
 
 
+# Each profile gives the rim, bowl, stem, and foot their own proportions. The
+# original path coordinates also drive the bristle masks and the finishing marks.
+GLASS_PROFILES = {
+    'chloris-verte': ((509,506,1.10),(560,558,.98),(655,675,.90),(725,734,.91),(776,776,1.05)),
+    'boheme-bleue': ((509,530,1.23),(560,563,1.25),(655,622,1.10),(725,720,1.02),(776,776,1.09)),
+    'crimson': ((509,491,.76),(560,552,.94),(655,658,.88),(725,729,.77),(776,776,.80)),
+    'detour': ((509,545,1.04),(560,598,1.17),(655,691,1.20),(725,735,1.08),(776,776,1.21)),
+}
+
+
+def profile_point(x, y, profile):
+    y0,top,scale=profile[0]
+    center=381
+    if y<=y0:
+        return center+(x-center)*scale,y+top-y0
+    for (y0,a,s),(y1,b,t) in zip(profile,profile[1:]):
+        if y<=y1:
+            weight=(y-y0)/(y1-y0)
+            return center+(x-center)*(s+(t-s)*weight),a+(b-a)*weight
+    y0,base,scale=profile[-1]
+    return center+(x-center)*scale,y+base-y0
+
+
+def remap_glass_paths(group, profile):
+    arity={'M':2,'L':2,'H':1,'V':1,'Q':4,'C':6}
+    for path in group.iter(f'{{{SVG}}}path'):
+        if 'd' not in path.attrib:
+            continue
+        tokens=re.findall(r'[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+)',path.get('d'))
+        route=[]
+        command=None
+        x=y=0
+        anchor=(0,0)
+        index=0
+        while index<len(tokens):
+            if tokens[index].isalpha():
+                command=tokens[index]
+                index+=1
+                if command.upper()=='Z':
+                    route.append('Z')
+                    x,y=anchor
+                    continue
+            kind=command.upper()
+            count=arity[kind]
+            values=list(map(float,tokens[index:index+count]))
+            index+=count
+            relative=command.islower()
+            if kind=='H':
+                pairs=[(values[0]+x if relative else values[0],y)]
+                kind='L'
+            elif kind=='V':
+                pairs=[(x,values[0]+y if relative else values[0])]
+                kind='L'
+            else:
+                pairs=list(zip(values[::2],values[1::2]))
+                if relative:
+                    pairs=[(u+x,v+y) for u,v in pairs]
+            x,y=pairs[-1]
+            if kind=='M':
+                anchor=(x,y)
+                command='l' if relative else 'L'
+            route.append(kind+' '.join(f'{u:.2f} {v:.2f}'
+                                       for u,v in (profile_point(*p,profile) for p in pairs)))
+        path.set('d',''.join(route))
+
+
+def finish_glass_profile(slug, defs, glass, finish, reflections):
+    profile=GLASS_PROFILES[slug]
+    for group in (glass,finish[-1],reflections[-1]):
+        remap_glass_paths(group,profile)
+    for name in ('bowl','foot','detail-paint-5','detail-paint-6','detail-paint-8',
+                 'detail-paint-9','detail-paint-10'):
+        remap_glass_paths(named(defs,name),profile)
+
+
 def scene(source, slug, config):
     title,label,background,seed,bottle_transform,glass_transform,bottle_color,glass_color,description=config
     root=deepcopy(source)
@@ -1089,7 +1176,7 @@ def scene(source, slug, config):
         tint(layer,bottle_color,.40)
     glass=element('g',transform=glass_transform,aria_label='Absinthe glass and spoon')
     glass.extend(children[glass_start:herbs_start])
-    tint(glass,glass_color,.38)
+    tint(glass,glass_color,.51)
     garnish=element('g',aria_label='Foreground garnish')
     garnish_brush=Brush(seed+103)
     last_durations=[d for t,d in schedule if t>=first_herb]
@@ -1107,6 +1194,7 @@ def scene(source, slug, config):
     directional_light(bottle,glass)
     label_scale=paint_label(bottle,defs,slug,label,bottle_color)
     reflections=painted_reflections(slug,bottle_transform,glass_transform,label_scale,end,seed)
+    finish_glass_profile(slug,defs,glass,finish,reflections)
     art.insert(len(art)-1,reflections)
     ornaments=accent_still_life(slug,seed)
     ornaments_start=max(int(e.get('data-start'))+int(e.get('data-duration'))
