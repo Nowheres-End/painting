@@ -288,50 +288,74 @@ def garden(b):
 
 
 def desert(b):
-    underpaint(b,['#53374e','#75435a','#a05c62','#bc7068','#cf886c','#e0a574',
-                  '#e5ac75','#d48a66','#b97058','#955a53','#80514e'])
-    for i in range(17):
-        y=161+i*5.3
-        w=max(5,(max(0,49**2-(y-205)**2))**.5)
-        b.line(f'M{382-w:.1f} {y:.1f}Q382 {y-3:.1f} {382+w:.1f} {y:.1f}',
-               ['#f9d588','#f7df9f','#f6ce7b'][i%3],7)
-    for i in range(12):
-        x=-31+(i*89)%532
-        y=29+(i*61)%301
-        reach=41+(i*37)%114
-        b.line(f'M{x} {y}q{reach*.54:.1f} {-18-i%4*5} {reach} {-6+i%3*6}',
-               ['#bd7d7b','#d89b80','#efa874','#a76170'][i%4],3+i%4,.78)
+    underpaint(b,['#252951','#353458','#5b4166','#a25b6b','#ca7765','#de945d',
+                  '#e8aa63','#be7157','#935257','#674359'])
+    r=b.random
+    sun_x,sun_y=369,203
+
+    # Short arcs follow the hot air around the sun and open toward the horizon.
+    for radius,colors,count in [
+        (55,['#ffd37e','#efa35e','#df865f'],15),
+        (76,['#ed9b60','#cb6d69','#e6a072'],17),
+        (107,['#bd626f','#a85b76','#e29674'],19),
+        (146,['#8e5479','#ad6589','#d2837e'],18),
+        (196,['#66517d','#885b86','#aa6a87'],18),
+        (250,['#544c78','#745986','#aa6b91'],17),
+    ]:
+        for i in range(count):
+            angle=2*pi*(i+r.uniform(-.46,.46))/count
+            spread=r.uniform(18,49)/radius
+            rx=radius*r.uniform(.84,1.14)
+            b.ring(sun_x+(radius-55)*.21,sun_y-(radius-55)*.11,
+                   rx,rx*r.uniform(.66,.84),r.choice(colors),r.uniform(3.4,10.8),
+                   angle,angle+spread)
+    for i in range(15):
+        y=sun_y-34+i*4.8
+        half=max(3,(38**2-(y-sun_y)**2)**.5)
+        b.line(f'M{sun_x-half:.1f} {y+1:.1f}Q{sun_x} {y-5:.1f} {sun_x+half:.1f} {y:.1f}',
+               ['#ffe8a1','#ffd477','#ffba58'][i%3],6.3)
+
     ridges=[
-        ([(0,433),(91,400),(172,409),(243,396),(323,350),(422,336),(540,384)],
-         ['#8a5b69','#a36c73','#b27a77']),
-        ([(0,432),(73,386),(166,350),(194,377),(241,430),(378,413),(540,463)],
-         ['#77505e','#996368','#ab756c']),
-        ([(0,547),(106,512),(149,471),(228,457),(329,514),(419,493),(540,524)],
-         ['#7c4f58','#9b635f','#b77567']),
+        ([(0,438),(88,394),(151,410),(234,404),(320,353),(388,327),(455,337),(540,391)],
+         ['#4e436b','#715378','#bd787c']),
+        ([(0,457),(76,401),(133,373),(163,414),(231,448),(311,462),(413,425),(540,467)],
+         ['#493f63','#6c4969','#d48776']),
+        ([(0,567),(66,552),(133,507),(222,479),(283,516),(344,542),(441,513),(540,558)],
+         ['#574566','#845477','#cc806d']),
     ]
     for layer,(ridge,colors) in enumerate(ridges):
-        for i in range(9):
-            rise=i*(10+layer*2)+3*sin(i*1.1+layer)
-            points=[(x,y+rise+4*sin(j*1.2+i*.33)) for j,(x,y) in enumerate(ridge)]
-            pigment = colors[0 if i<3 else 1 if i<8 else 2]
-            b.line(trace(points),pigment,19+layer*2)
-    # Vertical cuts break the bedding lines where sunlight catches a rock face.
-    for x,y,dx,dy in [(72,398,20,62),(143,367,-13,48),(170,400,27,58),
-                      (282,483,32,56),(422,390,11,47),(480,422,-19,56)]:
-        b.line(f'M{x} {y}q{dx*.31:.1f} {dy*.57:.1f} {dx} {dy}',
-               '#c58a73' if dx>0 else '#684657',4.1,.61)
-    for i in range(16):
-        k=i*3.2
-        b.line(f'M{441+k*.08:.1f} {474+k*.18:.1f}Q{485+k*.26:.1f} 526 {441+k*.32:.1f} '
-               f'574Q{414+k*.73:.1f} 630 {482+k*1.11:.1f} 688',
-               ['#be9164','#d8b47f','#c99868','#edb983'][i%4],4.6)
-    for x,y,tx,ty,reach in [(32,694,52,457,31),(511,696,485,459,42),(436,699,466,534,26)]:
-        sprig(b,x,y,tx,ty,9,['#627052','#778357','#8b905b','#677951'],reach,slender=True)
-    for x,y,size in [(67,582,14),(97,632,12),(433,593,16),(475,615,13),(505,553,17),(469,527,11)]:
-        b.line(f'M{x-12} 692Q{x+9} {y+37} {x} {y}', '#7b8156',2.5)
-        b.flowers([(x,y)],['#c9844e','#e3a151','#edb761','#f6cb73'],10,size)
-    b.bands(13,662,972,['#9b6845','#a36e43','#b07648','#aa7347'],35,2,(-55,600))
-    grain(b,23,273,['#ca925c','#e0aa6a','#805b55','#ad7657'],677,968)
+        for i in range(7):
+            rise=i*(14+layer)+4*sin(i*1.1+layer)
+            points=[(x,y+rise+5*sin(j*1.2+i*.33)) for j,(x,y) in enumerate(ridge)]
+            b.line(trace(points),colors[0 if i<3 else 1],26)
+        for (x0,y0),(x1,y1) in zip(ridge,ridge[1:]):
+            for j in range(2):
+                t=(j+r.uniform(.12,.87))/2
+                x=x0+t*(x1-x0)
+                y=y0+t*(y1-y0)+r.uniform(7,58)
+                dx=r.uniform(8,23)
+                dy=r.uniform(7,18)*(1 if y1>y0 else -1)
+                b.line(f'M{x:.1f} {y:.1f}q{dx*.48:.1f} {dy*.18:.1f} {dx:.1f} {dy:.1f}',
+                       r.choice(colors[1:]),r.uniform(2.8,6.8),r.uniform(.59,.91))
+
+    # A sunlit track bends across the cooler rock before disappearing behind the glass.
+    for i in range(8):
+        offset=i*4.1
+        b.line(f'M{424+offset*.2:.1f} {442+offset*.24:.1f}'
+               f'Q{494+offset*.6:.1f} 484 {441+offset*.86:.1f} {539+offset*.4:.1f}'
+               f'T{458+offset*1.24:.1f} 672',
+               ['#c48466','#ac6c64','#da9c70'][i%3],6.5+i*.51,.84)
+
+    b.bands(12,647,969,['#885749','#9c634f','#aa704e','#b57852'],43,6,(-55,600))
+    for i in range(24):
+        y=661+i*12.6
+        center=154+(y-810)*.23
+        x=center+r.uniform(-105,170)
+        reach=r.uniform(14,50)
+        b.line(f'M{x:.1f} {y:.1f}q{reach*.5:.1f} {-7-i%3:.1f} {reach:.1f} {-8+i%7:.1f}',
+               r.choice(['#db985f','#e9ae70','#c78664','#805767']),r.uniform(2.7,7.5),.76)
+    for x,y,tx,ty in [(24,722,70,569),(507,720,458,526)]:
+        sprig(b,x,y,tx,ty,5,['#454c57','#6c7869','#8a956f','#c0a474'],36,slender=True)
 
 
 def contact_shadows(b, centers, color):
@@ -401,7 +425,7 @@ EDITIONS = {
                 'hibiscus and rosehips blooming at dusk'),
     'detour': ('The Long Road', 'Detour', desert, 87, 'translate(-50 142) scale(.98 .86)',
                'translate(-32 199) scale(1.03 .76)', '#996043', '#b1845c',
-               'a winding road lined with calendula, with rosemary and curls of citrus peel'),
+               'a sunset over violet mesas and a winding road, with rosemary and curls of citrus peel'),
 }
 
 
