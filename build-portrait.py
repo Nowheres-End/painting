@@ -88,14 +88,16 @@ class BrushStudy:
     def subject(x,y):
         # Spend the finest marks on the face, his hand, and the glass and bottles.
         value = 1
-        for cx,cy,rx,ry,weight in [(391,279,67,91,1.35),(417,498,72,58,.65),
+        for cx,cy,rx,ry,weight in [(391,279,48,61,2.2),(417,498,47,41,1.25),
                                    (92,603,66,104,.75),(190,598,95,75,.55),
-                                   (257,222,118,125,.35)]:
+                                   (257,222,118,125,.12)]:
             value += weight * exp(-((x-cx)/rx)**2-((y-cy)/ry)**2)
         return value
 
     @staticmethod
     def material_direction(x, y):
+        if 365 < x < 423 and 251 < y < 318:
+            return atan2((y-281)*.75,x-381)+pi/2
         if x > 327 and y > 413:
             # Waistcoat, sleeve and trousers descend with the weight of the figure.
             return pi*.44 + .23*sin(x/51+y/119)
@@ -117,8 +119,17 @@ class BrushStudy:
         if coarse:
             # Match the broad stroke to the local slope of the ground.
             direction = .04*cos(x/91 + y/173) + r.uniform(-.06,.06)
+            for lamp_x,lamp_y in [(37,207),(500,294)]:
+                distance = hypot(x-lamp_x,y-lamp_y)
+                if 9 < distance < 60:
+                    tangent = (atan2(y-lamp_y,x-lamp_x)+pi) % pi - pi/2
+                    direction += tangent*.44*(1-distance/74)
+            if x > 443 and y < 440:
+                direction += .16*sin(y/80+x/42)
             if radius != 16:
                 direction += r.uniform(-.4,.4)
+        elif 365 < x < 423 and 251 < y < 318:
+            direction = self.material_direction(x,y) + r.uniform(-.24,.24)
         elif edge > 7:
             direction = atan2(gy,gx)+pi/2+r.uniform(-.22,.22)
         else:
@@ -137,6 +148,13 @@ class BrushStudy:
         hue=r.uniform(-6,6) if coarse else r.uniform(-10,10)
         color=mix if mix is not None else tuple(round(max(0,min(255,float(v)+hue + bias)))
                                                 for v,bias in zip(pigment,(3,0,-2)))
+        if not coarse and mix is None and (
+            (372 < x < 420 and 250 < y < 303) or
+            (54 < x < 118 and 484 < y < 626) or
+            (400 < x < 448 and 477 < y < 531)
+        ):
+            lamplight = max(0, min(1, (float(pigment.mean()) - 120) / 95))
+            color = tuple(min(255, round(v + lamplight*bias)) for v,bias in zip(color,(21,11,0)))
         painted=f'M{x0:.2f} {y0:.2f}Q{xq:.2f} {yq:.2f} {x1:.2f} {y1:.2f}'
         self.paths.append((painted,color,width,opacity))
 
@@ -220,7 +238,7 @@ class BrushStudy:
         self.photo = portrait
         for radius,count,spacing in [(16,240,19),(9,270,13),(5,270,9),(2.8,330,5)]:
             self.layer(radius,count,spacing,foreground=True)
-        for region,count in [((324,173,464,357),276),((352,459,474,558),72),
+        for region,count in [((349,223,436,331),276),((384,463,471,550),72),
                              ((39,429,121,662),89),((133,509,263,666),111)]:
             self.layer(2.05,count,3,region,foreground=True)
         assert len(self.paths)==3500

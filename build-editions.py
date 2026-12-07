@@ -95,11 +95,11 @@ def fennel(b, x, y, tip_x, tip_y, spread):
         b.line(f'M{tip_x+dx-3:.1f} {tip_y+dy:.1f}q3 -2 7 0', '#dfc880',2.8)
 
 
-def hibiscus(b, x, y, size):
+def hibiscus(b, x, y, size, turn, tilt, opacity):
     # Build each petal from a shadow stroke, a broad middle, and a lit curl.
     for petal in range(5):
-        angle=petal*2*pi/5-.93
-        dx,dy=size*cos(angle),size*sin(angle)
+        angle=petal*2*pi/5+turn
+        dx,dy=size*cos(angle),size*tilt*sin(angle)
         for shift,color,width,reach in [(-.31,'#7e2e43',.39,.87),
                                         (.03,'#cb4159',.42,1),
                                         (.31,'#f27c72',.17,.89)]:
@@ -108,8 +108,8 @@ def hibiscus(b, x, y, size):
             tip_x=(dx-dy*shift*.7)*reach
             tip_y=(dy+dx*shift*.7)*reach
             b.line(f'M{x} {y}Q{x+bend_x:.1f} {y+bend_y:.1f} {x+tip_x:.1f} {y+tip_y:.1f}',
-                   color,size*width)
-    b.line(f'M{x} {y}q{size*.23:.1f} {-size*.58:.1f} {size*.71:.1f} {-size*.73:.1f}', '#f5b375',3.2)
+                   color,size*width,opacity)
+    b.line(f'M{x} {y}q{size*.23:.1f} {-size*.58:.1f} {size*.71:.1f} {-size*.73:.1f}', '#f5b375',3.2,opacity)
 
 
 def grain(b, count, near, palette, low=670, high=959):
@@ -134,6 +134,9 @@ def underpaint(brush, palette):
     row_count=12
     column_count=12
     colors=[tuple(int(color[i:i+2],16) for i in (1,3,5)) for color in palette]
+    # Intermediate mixtures keep adjoining masses from reading as stepped tiles.
+    colors = [tuple(round(a+(b-a)*step/4) for a,b in zip(left,right))
+              for left,right in zip(colors,colors[1:]) for step in range(4)] + colors[-1:]
     mixes=[]
     for row in range(row_count):
         for column in range(column_count):
@@ -150,7 +153,8 @@ def underpaint(brush, palette):
         start,end=(x+half,x-half) if reverse else (x-half,x+half)
         y=row_height(x,row)
         d=f'M{start:.2f} {row_height(start,row):.2f}Q{x:.2f} {y:.2f} {end:.2f} {row_height(end,row):.2f}'
-        brush.line(d,palette[mixes[cell]],82+2*sin(column*.85+row*.49))
+        pigment = '#'+''.join(f'{channel:02x}' for channel in colors[mixes[cell]])
+        brush.line(d,pigment,82+2*sin(column*.85+row*.49))
         brush.paths[-1].set('data-paint-order','fixed')
         previous=column
     brush.underpaint_count=row_count*column_count
@@ -158,10 +162,10 @@ def underpaint(brush, palette):
 
 def glade(b):
     underpaint(b,['#172e35','#1b393c','#224444','#254f48','#315a4b'])
-    trees=[(-20,18,39,34),(65,30,92,25),(122,5,112,13),(210,-35,235,31),
-           (363,-19,332,29),(441,1,419,17),(527,-26,494,36)]
+    trees=[(-36,12,39,34),(35,0,93,25),(162,42,110,13),(187,-35,235,31),
+           (392,-19,332,29),(454,1,419,17),(558,-26,494,36)]
     for i,(x,top,foot,width) in enumerate(trees):
-        bend=(foot-x)*.38
+        bend=(foot-x)*.82 + (-22 if i%2 else 24)
         b.line(f'M{x} {top}Q{x+bend} 287 {foot} 695',
                ['#244443','#2d5148','#294b45'][i%3],width,.73)
         b.line(f'M{x-width*.28:.1f} {top+45}Q{x+bend-8:.1f} 245 {foot-7} 575',
@@ -208,15 +212,15 @@ def harbor(b):
          (13,398,98,419),(108,423,227,399),(251,421,359,377),(368,398,552,343),
          (19,37,85,55),(275,58,378,20),(424,72,551,40),(149,302,221,281),(292,463,383,433)]
     for i,(x0,y0,x1,y1) in enumerate(sky):
-        lift=7+(i%5)*4
+        lift=(8+i%5*5)*max(.18,1-(y0/500)**2)
         d=f'M{x0} {y0}Q{(x0+x1)/2:.1f} {(y0+y1)/2-lift:.1f} {x1} {y1}'
-        b.line(d,['#315881','#3a6191','#4a75a3','#667fa4','#43638b'][i%5],3.2+i%4,.81)
+        b.line(d,['#315881','#3a6191','#4a75a3','#667fa4','#43638b'][i%5],2.4+(i*7)%6,.58+(i%3)*.12)
     for i in range(22):
-        angle=(i%11)*2*pi/11
-        radius=51+(i//11)*19
+        angle=(i%11)*2*pi/11 + .22*sin(i*2.3)
+        radius=51+(i//11)*19+4*sin(i*1.7)
         b.ring(142+3*(i%3),191-i%4,radius,radius*.90,
                ['#647eab','#8199bd','#9fa6bc','#ad9d8c'][i%4],2.1+i%3*.6,
-               angle,angle+.48+(i%3)*.15)
+               angle,angle+.29+(i%5)*.12)
     for i in range(14):
         y=155+i*5.2
         dy=y-191
@@ -269,9 +273,12 @@ def garden(b):
     for x,y,tx,ty,reach in [(22,700,38,405,34),(502,695,479,260,40),(436,696,446,321,28),
                             (362,698,384,442,27),(104,697,74,399,32)]:
         sprig(b,x,y,tx,ty,7,['#456854','#78a073','#557b61','#9c9866'],reach)
-    for x,y,size in [(47,164,38),(115,266,29),(183,121,27),(382,174,41),(467,268,51),(518,357,30)]:
+    for x,y,size,turn,tilt,opacity in [
+        (47,164,38,-.7,.81,.88),(115,266,29,-1.5,.37,.73),(183,121,27,-.1,.55,.38),
+        (382,174,41,-1.9,.65,.82),(467,268,51,-.5,.95,1),(518,357,30,.3,.45,.72),
+    ]:
         b.line(f'M{x-20} 679Q{x+73} {y+183} {x} {y}', '#6b795f',3.1)
-        hibiscus(b,x,y,size)
+        hibiscus(b,x,y,size,turn,tilt,opacity)
     for i in range(17):
         x=290+i*7
         y=402+i*3.8+43*sin(i*.61)
@@ -304,9 +311,10 @@ def desert(b):
     ]
     for layer,(ridge,colors) in enumerate(ridges):
         for i in range(9):
-            rise=i*(10+layer*2)
+            rise=i*(10+layer*2)+3*sin(i*1.1+layer)
             points=[(x,y+rise+4*sin(j*1.2+i*.33)) for j,(x,y) in enumerate(ridge)]
-            b.line(trace(points),colors[(i+i//4)%len(colors)],16+layer*2)
+            pigment = colors[0 if i<3 else 1 if i<8 else 2]
+            b.line(trace(points),pigment,19+layer*2)
     # Vertical cuts break the bedding lines where sunlight catches a rock face.
     for x,y,dx,dy in [(72,398,20,62),(143,367,-13,48),(170,400,27,58),
                       (282,483,32,56),(422,390,11,47),(480,422,-19,56)]:
@@ -535,13 +543,13 @@ def paint_liquid(bottle, defs, slug):
         cursor+=int(mark.get('data-duration'))
     surface=next(e for e in bottle if e.get('d','').startswith('M117 452'))
     surface.set('d',f'M116 {level-3}Q193 {level+12} 273 {level-3}')
-    surface.set('stroke',colors[2])
+    surface.set('stroke','#ddc873' if slug=='chloris-verte' else colors[2])
     surface.set('opacity','.85')
     glint=next(e for e in bottle if e.get('d','').startswith('M122.2 429.8'))
     glint.set('d',f'M137 {level-1}Q152 {level+1} 169 {level+2}')
     glint.set('stroke','#f2e7c6')
     glint.set('stroke-width','1.7')
-    glint.set('opacity','.78')
+    glint.set('opacity','.90' if slug=='chloris-verte' else '.78')
 
 
 def label_lighting(defs, patch, patch_index, width, ambient):
