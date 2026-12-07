@@ -15,7 +15,7 @@ WIDTH, HEIGHT = 540, 960
 GROUND_COLUMNS, GROUND_ROWS = 16, 80
 GROUND_ROWS_PER_BLOCK = 8
 GROUND_COLUMNS_PER_BLOCK = 4
-PORTRAIT_STROKES = 5273
+PORTRAIT_STROKES = 5381
 SVG = 'http://www.w3.org/2000/svg'
 ET.register_namespace('', SVG)
 LINEN = (196, 173, 131)
@@ -45,7 +45,16 @@ def reference(path):
     red = np.clip((field[:,:,0:1] - field[:,:,1:2]-10)/65,0,1)
     grade = value + (field-value)*1.46
     grade += darkness * (1-red*.68) * np.array([-12,7,37])
-    grade += np.clip((value-100)/126,0,1) * np.array([18,9,-4])
+    yy,xx=np.mgrid[:HEIGHT,:WIDTH]
+    lamplight=np.maximum(np.exp(-((xx-34)/122)**2-((yy-207)/163)**2),
+                         np.exp(-((xx-498)/151)**2-((yy-285)/213)**2))[...,None]
+    # Keep complementary masses coherent through the darkest values.
+    cool=darkness*(1-red)**1.4*(1-.45*lamplight)
+    cobalt=np.clip((yy-282)/280,0,1)[...,None]
+    grade += cool*(np.array([-13,10,24])+cobalt*np.array([0,-3,5]))
+    warm=np.clip((value-84)/103,0,1)*(.42+.58*lamplight)
+    grade += warm*np.array([37,18,-14])
+    grade += red*np.clip((value-53)/82,0,1)*np.array([17,0,7])
     return Image.fromarray(np.uint8(np.clip(grade,0,255)))
 
 
@@ -132,6 +141,8 @@ class BrushStudy:
                 direction += r.uniform(-.4,.4)
         elif 365 < x < 423 and 251 < y < 318:
             direction = self.material_direction(x,y) + r.uniform(-.24,.24)
+        elif x > 322 and y > 347 and edge < 22:
+            direction = self.material_direction(x,y) + r.uniform(-.20,.20)
         elif edge > 7:
             direction = atan2(gy,gx)+pi/2+r.uniform(-.22,.22)
         else:
@@ -339,6 +350,32 @@ class BrushStudy:
                 ])
         self.add_accents(accents)
 
+    def paint_lamplight(self):
+        # A broken ochre halo follows the wall. Keep a few gold marks next to
+        # blue-green shadow as the light falls away from each flame.
+        r=Random(387)
+        accents=[]
+        for cx,cy,bias in [(34,207,-.22),(498,287,.34)]:
+            for radius,count,pigments in [
+                (24,11,('#f8c676','#ed9e56','#d98154')),
+                (38,12,('#d79055','#c57652','#b06b52')),
+                (54,13,('#a16354','#aa785c','#52656a')),
+                (78,18,('#58666d','#425d68','#806357')),
+            ]:
+                for i in range(count):
+                    angle=2*pi*(i+r.uniform(-.35,.35))/count+bias
+                    spread=r.uniform(8,21)/radius
+                    end=angle+spread
+                    rx=radius*r.uniform(.88,1.13)
+                    ry=rx*r.uniform(.76,1.04)
+                    x,y=cx+rx*cos(angle),cy+ry*sin(angle)
+                    ex,ey=cx+rx*cos(end),cy+ry*sin(end)
+                    mid=(angle+end)/2
+                    bx,by=cx+rx*cos(mid),cy+ry*sin(mid)
+                    accents.append((f'M{x:.1f} {y:.1f}Q{bx:.1f} {by:.1f} {ex:.1f} {ey:.1f}',
+                                    r.choice(pigments),r.uniform(4.6,7.8)))
+        self.add_accents(accents,opacity=.69)
+
     def establish_lower_figure(self):
         # Join the blue shadows across the trouser legs. Short broad strokes
         # keep their edges soft while the spacing follows the folds.
@@ -362,11 +399,11 @@ class BrushStudy:
                 for lane in range(5):
                     x=center+(lane-2)*9+r.uniform(-2,2)
                     if side:
-                        tone=('#2c3044','#33384e','#44445a','#3b3d54','#2c2e44')[lane]
+                        tone=('#232c4d','#2f3b61','#414d76','#354066','#252d4b')[lane]
                     else:
-                        tone=('#333347','#3a4157','#444c66','#34384f','#292e44')[lane]
+                        tone=('#292f50','#35466a','#455785','#303b60','#222d4e')[lane]
                     if row>=14:
-                        tone=('#2e2c3c','#303246','#36394c','#303346','#2a2a3a')[lane]
+                        tone=('#272b47','#2a3655','#344266','#2b3858','#232947')[lane]
                     length=r.uniform(17,28)
                     lean=3.8*sin(row/3+lane*.30)+r.uniform(-2,2)
                     accents.append((f'M{x:.1f} {y+r.uniform(-4,4):.1f}q{lean*.31:.1f} '
@@ -490,6 +527,7 @@ class BrushStudy:
         self.layer(4.2,170,8)
         self.layer(2.7,100,4,(64,105,287,260))
         self.layer(2.4,170,4,(62,276,266,512))
+        self.paint_lamplight()
         self.finish_room()
         self.foreground_start = len(self.paths)
         self.photo = portrait
